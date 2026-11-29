@@ -107,6 +107,26 @@ test('investments: fees are tracked per purchase, shrink with sales, and the det
   assert.equal(detail.costBasisExcludingFees, 2200000)
 })
 
+test('investments: a purchase entered late with an earlier date gives the same cost on the card, the detail and the chart', async () => {
+  const { as } = await createTestUser()
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const holding = (await as.post('/investments/add').send({ assetName: 'LATE', assetType: 'stock', quantity: 10, currency: 'IDR', totalSpent: 1010, price: 100, purchasedAt: daysAgo(30) })).body.holding
+  await as.post(`/investments/${holding.id}/sell`).send({ quantity: 5, price: 250, date: daysAgo(10) })
+  // Bought before that sale, typed in after it.
+  await as.post(`/investments/${holding.id}/buy`).send({ quantity: 10, price: 200, totalSpent: 2030, date: daysAgo(20) })
+
+  // In date order: 20 units cost 3040 (fees 40), and selling 5 takes a quarter of both.
+  const detail = (await as.post(`/investments/${holding.id}/detail/get`)).body.holding
+  assert.equal(detail.costBasis, 2280)
+  assert.equal(detail.feesTotal, 30)
+  const portfolio = (await as.post('/investments/portfolio/get')).body
+  assert.equal(portfolio.totalCostBasis, 2280)
+  assert.equal(portfolio.totalCostBasisExcludingFees, 2250)
+  const history = (await as.post('/investments/history/get')).body.history
+  assert.equal(history[history.length - 1].totalCostBasis, 2250)
+})
+
 test('investments: value history can be shown for one holding, and only for your own', async () => {
   const { as } = await createTestUser()
   const other = await createTestUser()

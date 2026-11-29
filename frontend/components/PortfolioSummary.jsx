@@ -13,8 +13,9 @@ function formatUpdatedAt(value) {
 }
 
 // The portfolio at a glance: what it's worth now, the unrealized P&L on what
-// was paid for it, and the figures behind that. All of it is as of now.
-export default function PortfolioSummary({ portfolio }) {
+// was paid for it, and the figures behind that. Those are all as of now; what
+// is passed as children (the value chart, with its own range) sits below them.
+export default function PortfolioSummary({ portfolio, children }) {
   const currency = portfolio.displayCurrency
   // Without broker fees, as broker apps show it; the version with fees is in
   // each holding's cost basis table.
@@ -68,6 +69,7 @@ export default function PortfolioSummary({ portfolio }) {
           {stat(Clock, 'Prices updated', lastUpdate ? formatUpdatedAt(lastUpdate) : 'Manual')}
         </div>
       </div>
+      {children && <div className="border-t border-gray-100 p-5 dark:border-gray-700">{children}</div>}
     </div>
   )
 }

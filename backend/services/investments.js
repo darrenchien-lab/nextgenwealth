@@ -157,9 +157,50 @@ const addHolding = async (userId, { assetName, assetType, quantity, currency, co
   return created
 }
 
+// Average cost worked through one holding's trades in date order: a buy adds
+// what was paid, a sale takes its share of the cost (and of the fees) with it.
+// Returns the figures after each trade, or null when the trades don't account
+// for the holding: the units don't add up to what's held now (0 once closed),
+// or a sale is dated before the units it sells were bought.
+const walkTrades = (holding, trades) => {
+  let quantity = 0
+  let cost = 0
+  let fees = 0
+  const steps = []
+  for (const t of trades) {
+    if (t.holding_id !== holding.id) continue
+    const q = Number(t.quantity)
+    if (t.type === 'buy') {
+      quantity += q
+      cost += Number(t.total_amount)
+      fees += Number(t.fee || 0)
+    } else {
+      if (q > quantity + 1e-8) return null
+      cost -= (cost / quantity) * q
+      fees -= (fees / quantity) * q
+      quantity -= q
+    }
+    steps.push({ date: t.trade_date, cost, fees })
+  }
+  const expected = holding.is_closed ? 0 : Number(holding.quantity)
+  return Math.abs(quantity - expected) > 1e-8 ? null : steps
+}
+
+// The cost and fees saved on a holding are added up in the order trades were
+// typed in, so one entered late with an earlier date leaves them off. When the
+// trades account for the holding, they are worked out from the trades in date
+// order instead, the same way as the capital line on the value chart.
+const withTradeCost = (holding, trades) => {
+  const steps = walkTrades(holding, trades)
+  if (!steps || steps.length === 0) return holding
+  const { cost, fees } = steps[steps.length - 1]
+  return { ...holding, cost_basis_total: roundCents(cost), fees_total: roundCents(fees) }
+}
+
 const getHoldingById = async (userId, id) => {
   const result = await query(SQL.getById, [id])
-  return assertOwned(result.rows[0], userId, 'Investment holding not found')
+  const holding = assertOwned(result.rows[0], userId, 'Investment holding not found')
+  return withTradeCost(holding, (await query(SQL.listTradesForCost, [userId])).rows)
 }
 
 // Everything about one holding, in its own currency: cost basis with and
@@ -251,8 +292,10 @@ const getPortfolio = async (userId) => {
   let totalCostBasisExcludingFees = 0
   let hasUnconverted = false
 
+  const trades = (await query(SQL.listTradesForCost, [userId])).rows
   const holdings = []
-  for (const holding of result.rows) {
+  for (const saved of result.rows) {
+    const holding = withTradeCost(saved, trades)
     const rawValue = Number(holding.quantity) * Number(holding.current_price)
     const rawCostBasis = Number(holding.cost_basis_total)
     const rawCostExcludingFees = rawCostBasis - Number(holding.fees_total || 0)
@@ -987,28 +1030,10 @@ const tradeCostSeries = async (userId, displayCurrency, holdingId = null) => {
   const trades = (await query(SQL.listTradesForCost, [userId])).rows
   const series = []
   for (const holding of holdings) {
-    let quantity = 0
-    let cost = 0
-    let fees = 0
-    const steps = []
-    for (const t of trades) {
-      if (t.holding_id !== holding.id) continue
-      const q = Number(t.quantity)
-      if (t.type === 'buy') {
-        quantity += q
-        cost += Number(t.total_amount)
-        fees += Number(t.fee || 0)
-      } else if (quantity > 0) {
-        cost -= (cost / quantity) * q
-        fees -= (fees / quantity) * q
-        quantity -= q
-      }
-      steps.push({ date: t.trade_date, cost, fees })
-    }
     // A closed holding with no trades never had a known cost to chart.
-    if (steps.length === 0 && holding.is_closed) continue
-    const expected = holding.is_closed ? 0 : Number(holding.quantity)
-    if (Math.abs(quantity - expected) > 1e-8) return null
+    if (holding.is_closed && !trades.some((t) => t.holding_id === holding.id)) continue
+    const steps = walkTrades(holding, trades)
+    if (!steps) return null
     series.push({ currency: holding.currency, steps })
   }
 

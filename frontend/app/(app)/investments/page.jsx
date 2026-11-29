@@ -190,10 +190,15 @@ function withTrades(rows, transactions) {
   return rows.map((row, i) => (tradesByIndex.has(i) ? { ...row, trades: tradesByIndex.get(i) } : row))
 }
 
+// The value chart's ranges. There is no 5Y or All: the profit since the start
+// is the figure at the top of the card, and the figure over the chart is for a
+// stretch of time.
+const VALUE_RANGES = ['7D', '14D', '1M', '3M', '6M', 'YTD', 'Cycle', '1Y']
+
 export default function InvestmentsPage() {
   const [portfolio, setPortfolio] = useState(null)
   const [history, setHistory] = useState(null)
-  const [historyRange, setHistoryRange] = useState('All')
+  const [historyRange, setHistoryRange] = useState('YTD')
   // '' = the whole portfolio, otherwise one holding's id.
   const [historyHoldingId, setHistoryHoldingId] = useState('')
   const [holdingsHistory, setHoldingsHistory] = useState(null)
@@ -251,35 +256,27 @@ export default function InvestmentsPage() {
   // The open row menu: which holding, and where to draw it (fixed to the
   // viewport so the table's horizontal scroll box can't clip it).
   const [rowMenu, setRowMenu] = useState(null)
-  // How the investments did over the range picked on the value chart (or the
-  // current budget cycle): price changes only, in total or for the holding
-  // picked there. `cycleFirstDay` is the first day of the current cycle, which
-  // the chart's "Cycle" range starts from.
-  const [performance, setPerformance] = useState(null)
+  // How the investments did over the range picked on the value chart: price
+  // changes only, in total and per holding. `cycleFirstDay` is where the
+  // chart's "Cycle" range starts.
+  const [performance, setPerformance] = useState(null) // { range, data }
   const [cycleFirstDay, setCycleFirstDay] = useState(null)
   const performanceKey = portfolio?.totalValue
-  const historyStart = history?.[0]?.date || null
   useEffect(() => {
     let cancelled = false
     async function loadPerformance() {
-      const today = localDateKey(new Date())
-      const range = CHART_RANGES.find((r) => r.label === historyRange)
       let queryString = 'periodOffset=0'
       if (historyRange !== 'Cycle') {
-        let from = null
-        if (range?.ytd) from = `${new Date().getFullYear()}-01-01`
-        else if (Number.isFinite(range?.days)) {
-          const d = new Date()
-          d.setDate(d.getDate() - (range.days - 1))
-          from = localDateKey(d)
-        } else from = historyStart
-        if (!from) return
-        queryString = `startDate=${from}&endDate=${today}`
+        const range = CHART_RANGES.find((r) => r.label === historyRange)
+        const from = new Date()
+        if (range.ytd) from.setMonth(0, 1)
+        else from.setDate(from.getDate() - (range.days - 1))
+        queryString = `startDate=${localDateKey(from)}&endDate=${localDateKey(new Date())}`
       }
       try {
         const data = await request(`/investments/performance/get?${queryString}`)
         if (cancelled) return
-        setPerformance(data)
+        setPerformance({ range: historyRange, data })
         if (historyRange === 'Cycle') setCycleFirstDay(data.firstDay)
       } catch {
         // The result is a bonus view; the rest of the page still works.
@@ -287,21 +284,11 @@ export default function InvestmentsPage() {
     }
     loadPerformance()
     return () => { cancelled = true }
-  }, [historyRange, historyStart, performanceKey])
-  useEffect(() => {
-    async function loadCycleStart() {
-      try {
-        setCycleFirstDay((await request('/investments/performance/get?periodOffset=0')).firstDay)
-      } catch {
-        // Without it the Cycle range simply shows everything.
-      }
-    }
-    loadCycleStart()
-  }, [])
+  }, [historyRange, performanceKey])
 
   const filteredHistory = useMemo(() => {
     const cycleRows = historyRange === 'Cycle' && history && cycleFirstDay ? history.filter((h) => h.date >= cycleFirstDay) : null
-    const rows = cycleRows && cycleRows.length > 1 ? cycleRows : applyChartRange(history, historyRange === 'Cycle' ? 'All' : historyRange)
+    const rows = cycleRows && cycleRows.length > 1 ? cycleRows : applyChartRange(history, historyRange === 'Cycle' ? '1M' : historyRange)
     if (!rows) return rows
     // Trades before the range's first day belong to earlier history; one on
     // that first day is marked on it.
@@ -771,18 +758,12 @@ export default function InvestmentsPage() {
         <PageSkeleton />
       ) : (
         <>
-          <PortfolioSummary portfolio={portfolio} />
-
-          <div className="rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-sm ring-1 ring-gray-100 dark:ring-gray-700">
-            <CardHeader
-              icon={TrendingUp}
-              color="blue"
-              title="Portfolio Value Over Time"
-              action={history && (history.length > 1 || historyHoldingId) && (
-                <div className="flex flex-wrap items-center gap-1">
-                  {/* Outlined with a layers icon, and set apart by a divider,
-                      so it reads as "what to show" rather than as one more of
-                      the filled time-range buttons beside it. */}
+          <PortfolioSummary portfolio={portfolio}>
+            {history && (history.length > 1 || historyHoldingId) && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                {/* "What to show" on the left, outlined with a layers icon, apart
+                    from the filled time-range buttons on the right. */}
+                <div className="flex items-center gap-3">
                   <div className="relative">
                     <Layers size={14} className={`pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 ${historyHoldingId ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`} />
                     <select
@@ -801,59 +782,45 @@ export default function InvestmentsPage() {
                     </select>
                     <ChevronDown size={14} className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 ${historyHoldingId ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`} />
                   </div>
-                  <span className="mx-1.5 h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
-                  {[...CHART_RANGES.filter((r) => r.label !== '1Y' && r.label !== '5Y' && r.label !== 'All'), { label: 'Cycle' }, ...CHART_RANGES.filter((r) => r.label === '1Y' || r.label === '5Y' || r.label === 'All')].map((r) => (
+                  {historyHoldingId && (
+                    <Link href={`/investments/${historyHoldingId}`} className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">View details →</Link>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {VALUE_RANGES.map((label) => (
                     <button
-                      key={r.label}
-                      title={r.label === 'Cycle' ? 'The current budget cycle' : undefined}
-                      onClick={() => setHistoryRange(r.label)}
+                      key={label}
+                      title={label === 'Cycle' ? 'The current budget cycle' : undefined}
+                      onClick={() => setHistoryRange(label)}
                       className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                        historyRange === r.label ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
+                        historyRange === label ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
                       }`}
                     >
-                      {r.label}
+                      {label}
                     </button>
                   ))}
                 </div>
-              )}
-            />
+              </div>
+            )}
             {(() => {
-              // Heads the chart: how the portfolio — or the one holding picked —
-              // did over the range chosen above, from price changes only.
-              const picked = historyHoldingId ? portfolio.holdings.find((h) => String(h.id) === historyHoldingId) : null
-              if (!performance) return null
-              const result = picked
-                ? performance.holdings.find((h) => h.id === picked.id)
-                : { pnl: performance.pnl, percent: performance.percent, any: performance.holdings.length > 0 }
-              const currency = performance.displayCurrency
-              const name = picked ? picked.asset_name : 'All holdings'
-              const rangeName = historyRange === 'Cycle' ? 'this cycle' : historyRange === 'All' ? 'since the start' : historyRange === 'YTD' ? 'this year' : `last ${historyRange}`
-              if (!result || (!picked && !result.any)) {
-                return <p className="mb-4 text-sm text-gray-400 dark:text-gray-500">{picked ? `You didn't hold ${picked.asset_name} ${rangeName}.` : `No investments ${rangeName}.`}</p>
-              }
-              const up = result.pnl >= 0
+              // Not shown while the figure for a newly picked range is loading.
+              if (!performance || performance.range !== historyRange) return null
+              const { data } = performance
+              const result = historyHoldingId
+                ? data.holdings.find((h) => String(h.id) === historyHoldingId)
+                : data.holdings.length > 0 ? data : null
+              const rangeName = historyRange === 'Cycle' ? 'This cycle' : historyRange === 'YTD' ? 'Year to date' : `Last ${historyRange}`
+              if (!result) return <p className="mb-3 text-sm text-gray-400 dark:text-gray-500">{rangeName}: nothing held in this period.</p>
               const flat = Math.abs(result.pnl) < 0.005
+              const up = result.pnl >= 0
+              const tone = flat ? 'text-gray-700 dark:text-gray-200' : up ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+              const sign = flat ? '' : up ? '+' : '−'
               return (
-                <div className="mb-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                    {name} · result {rangeName}
-                    <span className="ml-1.5 font-normal normal-case tracking-normal">({performance.periodLabel})</span>
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className={`inline-flex items-center gap-1 text-2xl font-semibold tracking-tight ${up ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                      {up ? <ArrowUpRight size={22} strokeWidth={2.5} /> : <ArrowDownRight size={22} strokeWidth={2.5} />}
-                      {flat ? '' : up ? '+' : '−'}{formatCurrency(Math.abs(result.pnl), currency)}
-                    </span>
-                    {result.percent !== null && (
-                      <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${up ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
-                        {up ? '+' : '−'}{Math.abs(result.percent)}%
-                      </span>
-                    )}
-                    <span className="text-xs text-gray-400 dark:text-gray-500" title="Only price changes count. Fees, and money you bought or sold, don't">
-                      {flat ? 'Prices have not moved' : `${up ? 'Up' : 'Down'} because prices ${up ? 'rose' : 'fell'}`}
-                    </span>
-                    {picked && <Link href={`/investments/${picked.id}`} className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">View details →</Link>}
-                  </div>
+                <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1" title="Price changes only: money you bought or sold, and fees, are not counted. The percentage allows for when money went in or out.">
+                  <span className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">{rangeName}</span>
+                  <span className={`text-lg font-semibold ${tone}`}>{sign}{formatCurrency(Math.abs(result.pnl), data.displayCurrency)}</span>
+                  {result.percent !== null && <span className={`text-sm font-medium ${tone}`}>{sign}{Math.abs(result.percent)}%</span>}
+                  <span className="text-xs text-gray-400 dark:text-gray-500">{data.periodLabel}</span>
                 </div>
               )
             })()}
@@ -894,7 +861,7 @@ export default function InvestmentsPage() {
                 </p>
               </div>
             )}
-          </div>
+          </PortfolioSummary>
 
           <div className="rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-sm ring-1 ring-gray-100 dark:ring-gray-700">
             <CardHeader
