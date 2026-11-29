@@ -1,12 +1,14 @@
 'use strict'
 const { query } = require('../db/pool')
 const { loadSql } = require('../db/loadSql')
-const { badRequest, notFound } = require('../shared/utils')
+const { badRequest, notFound, forbidden } = require('../shared/utils')
 
 const SQL = {
   create: loadSql('categories/create'),
   getById: loadSql('categories/getById'),
-  list: loadSql('categories/list')
+  list: loadSql('categories/list'),
+  usage: loadSql('categories/usage'),
+  delete: loadSql('categories/delete')
 }
 
 const createCategory = async (userId, { name, parentCategoryId }) => {
@@ -43,4 +45,24 @@ const listCategories = async (userId) => {
   return result.rows
 }
 
-module.exports = { createCategory, getCategoryById, requireCategory, listCategories }
+// Only a person's own categories can be removed: the defaults are shared by
+// everyone. Someone else's category looks as if it doesn't exist.
+const requireOwnCategory = async (userId, categoryId) => {
+  const category = await requireCategory(userId, categoryId)
+  if (category.user_id === null) throw forbidden("Default categories can't be deleted")
+  return category
+}
+
+const getCategoryUsage = async (userId, categoryId) => {
+  await requireOwnCategory(userId, categoryId)
+  return (await query(SQL.usage, [categoryId, userId])).rows[0]
+}
+
+// The database does the rest: transactions and bills stay but lose the
+// category, and budgets for it are removed along with it.
+const deleteCategory = async (userId, categoryId) => {
+  await requireOwnCategory(userId, categoryId)
+  await query(SQL.delete, [categoryId, userId])
+}
+
+module.exports = { createCategory, getCategoryById, requireCategory, listCategories, getCategoryUsage, deleteCategory }

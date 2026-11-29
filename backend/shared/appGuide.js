@@ -32,7 +32,7 @@ ACCOUNTS (menu: Accounts)
 
 TRANSACTIONS (menu: Transactions)
 - A transaction is one income or expense. Add one with "New Transaction": type, amount, account, category, date and an optional note. A smaller quick form is on the Dashboard ("Add" in the Recent transactions card).
-- Categories group spending (Food & Drink, Transport and so on). A new category can be created while adding a transaction.
+- Categories group spending (Food & Drink, Transport and so on). A new category can be created while adding a transaction. A category the person added can be deleted with the bin icon next to it in the category dropdown (when adding or editing a transaction). Its transactions and bills stay, without a category, and its budgets are removed. Built-in categories cannot be deleted.
 - Filters narrow the list by cycle, account, type and category. The list shows which account each transaction belongs to.
 - A transaction can be split into several parts with different categories ("Split Transaction"), and edited later.
 - "Count in next cycle": a transaction (for example a salary received a few days before the cycle starts) can be set to count in the next cycle instead of the one its date falls in.

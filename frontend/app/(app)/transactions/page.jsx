@@ -6,6 +6,7 @@ import { request } from '@/lib/apiClient'
 import { formatCurrency } from '@/lib/format'
 import CardHeader from '@/components/CardHeader'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import CategorySelect from '@/components/CategorySelect'
 import SummaryCard from '@/components/SummaryCard'
 import { Plus, SlidersHorizontal, ArrowLeftRight, ArrowUpRight, ArrowDownRight, Pencil, Trash2, Receipt, X, TrendingUp, TrendingDown, Scale, Tag, Split, AlertTriangle, ChevronLeft, ChevronRight, CalendarRange, CalendarDays, RefreshCcw } from 'lucide-react'
 import PageSkeleton from '@/components/PageSkeleton'
@@ -369,6 +370,18 @@ export default function TransactionsPage() {
     return data.category
   }
 
+  // Drops a deleted category everywhere it was picked, then reloads the list,
+  // since its transactions now have no category.
+  function handleCategoryDeleted(id) {
+    setCategories((list) => list.filter((c) => c.id !== id))
+    const gone = (f) => (f && String(f.categoryId) === String(id) ? { ...f, categoryId: '' } : f)
+    setForm(gone)
+    setEditForm(gone)
+    const nextFilters = gone(filters)
+    setFilters(nextFilters)
+    loadTransactions(nextFilters)
+  }
+
   async function handleCreateCategory(e) {
     e.preventDefault()
     setCategoryError('')
@@ -529,10 +542,13 @@ export default function TransactionsPage() {
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
             <div className="flex gap-1">
-              <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 transition-colors duration-150 hover:border-gray-400 dark:hover:border-gray-500 px-3 py-2 text-sm">
-                <option value="">Category</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <CategorySelect
+                categories={categories}
+                value={form.categoryId}
+                onChange={(categoryId) => setForm((f) => ({ ...f, categoryId }))}
+                onDeleted={handleCategoryDeleted}
+                className="rounded-lg border border-gray-300 bg-white text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 transition-colors duration-150 hover:border-gray-400 dark:hover:border-gray-500 px-3 py-2 text-sm"
+              />
               <button
                 type="button"
                 onClick={() => setShowCategoryForm((v) => !v)}
@@ -812,10 +828,13 @@ export default function TransactionsPage() {
                 <option value="">Account</option>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
-              <select value={editForm.categoryId} onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 transition-colors duration-150 hover:border-gray-400 dark:hover:border-gray-500 px-3 py-2 text-sm">
-                <option value="">Category</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <CategorySelect
+                categories={categories}
+                value={editForm.categoryId}
+                onChange={(categoryId) => setEditForm((f) => ({ ...f, categoryId }))}
+                onDeleted={handleCategoryDeleted}
+                className="rounded-lg border border-gray-300 bg-white text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 transition-colors duration-150 hover:border-gray-400 dark:hover:border-gray-500 px-3 py-2 text-sm"
+              />
               <select value={editForm.type} onChange={(e) => setEditForm({ ...editForm, type: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 transition-colors duration-150 hover:border-gray-400 dark:hover:border-gray-500 px-3 py-2 text-sm capitalize">
                 {TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
               </select>

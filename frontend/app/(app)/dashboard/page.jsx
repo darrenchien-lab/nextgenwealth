@@ -498,6 +498,7 @@ export default function DashboardPage() {
           categories={categories}
           onClose={() => setShowQuickAdd(false)}
           onSaved={() => { setShowQuickAdd(false); setReloadKey((k) => k + 1) }}
+          onCategoryDeleted={(id) => { setCategories((list) => list.filter((c) => c.id !== id)); setReloadKey((k) => k + 1) }}
         />
       )}
 

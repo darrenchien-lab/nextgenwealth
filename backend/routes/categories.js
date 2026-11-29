@@ -16,4 +16,14 @@ router.post('/list', readOnly, asyncHandler(async (req, res) => {
   res.json({ success: true, categories })
 }))
 
+router.post('/:id/usage/get', readOnly, asyncHandler(async (req, res) => {
+  const usage = await categoriesService.getCategoryUsage(req.userId, Number(req.params.id))
+  res.json({ success: true, usage })
+}))
+
+router.post('/:id/delete', asyncHandler(async (req, res) => {
+  await categoriesService.deleteCategory(req.userId, Number(req.params.id))
+  res.json({ success: true })
+}))
+
 module.exports = router

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Loader2, X } from 'lucide-react'
 import { request } from '@/lib/apiClient'
 import { formatCurrency } from '@/lib/format'
+import CategorySelect from '@/components/CategorySelect'
 
 const LAST_ACCOUNT_KEY = 'nextgen-last-account'
 const INPUT = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100'
@@ -30,7 +31,7 @@ const rememberedAccount = (accounts) => {
 // A small form to record an expense or income without leaving the page it's
 // opened from. Less common options (counting it in the next cycle, splitting,
 // receipts) are on the Transactions page, one link away.
-export default function QuickAddTransactionModal({ accounts, categories, onClose, onSaved }) {
+export default function QuickAddTransactionModal({ accounts, categories, onClose, onSaved, onCategoryDeleted }) {
   const open = accounts.filter((a) => !a.is_archived)
   const [form, setForm] = useState(() => ({ type: 'expense', amount: '', accountId: rememberedAccount(open), categoryId: '', occurredAt: todayValue(), notes: '' }))
   const [error, setError] = useState('')
@@ -114,10 +115,14 @@ export default function QuickAddTransactionModal({ accounts, categories, onClose
               </div>
               <div className="min-w-0">
                 <label className={LABEL}>Category <span className="text-gray-400">· optional</span></label>
-                <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className={INPUT}>
-                  <option value="" className={OPTION}>No category</option>
-                  {categories.map((c) => <option key={c.id} value={c.id} className={OPTION}>{c.name}</option>)}
-                </select>
+                <CategorySelect
+                  categories={categories}
+                  value={form.categoryId}
+                  onChange={(categoryId) => setForm((f) => ({ ...f, categoryId }))}
+                  onDeleted={onCategoryDeleted}
+                  placeholder="No category"
+                  className={INPUT}
+                />
               </div>
             </div>
 

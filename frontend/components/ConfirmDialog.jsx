@@ -15,10 +15,11 @@ export default function ConfirmDialog({
         {message && <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{message}</p>}
         {children && <div className="mt-4">{children}</div>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-500 dark:text-gray-400 transition-colors duration-150 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-500 dark:text-gray-400 transition-colors duration-150 hover:bg-gray-50 dark:hover:bg-gray-700">
             {cancelLabel}
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             className={`rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:scale-105 hover:shadow-md ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
           >

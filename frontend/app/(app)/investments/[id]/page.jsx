@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Layers, Wallet, TrendingUp, Receipt, History, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, CalendarRange, CalendarDays, Tag, Calculator, Zap, AlertTriangle, Minus } from 'lucide-react'
+import { ArrowLeft, Layers, Wallet, TrendingUp, Receipt, History, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, CalendarRange, CalendarDays, Tag, Calculator, Zap, AlertTriangle, Minus, Plus } from 'lucide-react'
 import { request } from '@/lib/apiClient'
 import { formatCurrency, formatQuantity } from '@/lib/format'
 import PriceHistoryChart from '@/components/PriceHistoryChart'
 import SellHoldingModal from '@/components/SellHoldingModal'
+import BuyHoldingModal from '@/components/BuyHoldingModal'
 import CardHeader from '@/components/CardHeader'
 import PageSkeleton from '@/components/PageSkeleton'
 
@@ -63,6 +64,7 @@ export default function HoldingDetailPage() {
   const [priceHistory, setPriceHistory] = useState(null)
   const [accounts, setAccounts] = useState([])
   const [selling, setSelling] = useState(false)
+  const [buying, setBuying] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -122,12 +124,27 @@ export default function HoldingDetailPage() {
             <span key={chip} className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">{chip}</span>
           ))}
           {holding?.isClosed && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">Closed</span>}
-          {holding && holding.quantity > 0 && (
-            <button onClick={() => setSelling(true)} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors duration-150 hover:bg-red-700">
-              <Minus size={15} strokeWidth={2.5} /> Sell
-            </button>
+          {holding && (
+            <div className="ml-auto flex gap-2">
+              <button onClick={() => setBuying(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors duration-150 hover:bg-emerald-700">
+                <Plus size={15} strokeWidth={2.5} /> Buy
+              </button>
+              {holding.quantity > 0 && (
+                <button onClick={() => setSelling(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors duration-150 hover:bg-red-700">
+                  <Minus size={15} strokeWidth={2.5} /> Sell
+                </button>
+              )}
+            </div>
           )}
         </div>
+        {buying && holding && (
+          <BuyHoldingModal
+            holding={{ id: holding.id, name: holding.assetName, currency: holding.currency, quantity: holding.quantity, currentPrice: holding.currentPrice, costBasisTotal: holding.costBasis }}
+            accounts={accounts}
+            onClose={() => setBuying(false)}
+            onBought={() => { setBuying(false); setReloadKey((k) => k + 1) }}
+          />
+        )}
         {selling && holding && (
           <SellHoldingModal
             holding={{ id: holding.id, name: holding.assetName, currency: holding.currency, quantity: holding.quantity, currentPrice: holding.currentPrice, costBasisTotal: holding.costBasis }}

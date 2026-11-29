@@ -33,10 +33,12 @@ export default function SavingsRateTrendCard({ className = '' }) {
 
   const withRate = points ? points.filter((p) => p.rate !== null) : []
   const latest = withRate[withRate.length - 1]
+  // Start at the first cycle that has a rate, so a short history still fills the width.
+  const shown = withRate.length > 0 ? points.slice(points.indexOf(withRate[0])) : []
   const average = withRate.length > 0 ? Math.round((withRate.reduce((s, p) => s + p.rate, 0) / withRate.length) * 10) / 10 : null
 
   return (
-    <div className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700 ${className}`}>
+    <div className={`flex flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700 ${className}`}>
       <CardHeader
         icon={PiggyBank}
         color="amber"
@@ -51,20 +53,23 @@ export default function SavingsRateTrendCard({ className = '' }) {
       ) : withRate.length < 2 ? (
         <p className="py-10 text-center text-sm text-gray-400 dark:text-gray-500">Needs income in at least two cycles.</p>
       ) : (
-        <div className="h-40">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={points} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={GRID_STROKE} />
-              <XAxis dataKey="month" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={monthLabel} interval="preserveStartEnd" />
-              <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
-              <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
-                labelFormatter={(key) => points.find((p) => p.month === key)?.label || key}
-                formatter={(value) => [`${value}%`, 'Savings rate']}
-              />
-              <Line type="monotone" dataKey="rate" stroke={INCOME_COLOR} strokeWidth={2} dot={{ r: 3, fill: INCOME_COLOR, strokeWidth: 0 }} activeDot={{ r: 5 }} connectNulls={false} />
-            </LineChart>
-          </ResponsiveContainer>
+        // Takes whatever height is left, since the cards beside it are taller.
+        <div className="relative min-h-40 flex-1">
+          <div className="absolute inset-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={shown} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={GRID_STROKE} />
+                <XAxis dataKey="month" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={monthLabel} interval="preserveStartEnd" />
+                <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} width={40} />
+                <Tooltip
+                  contentStyle={CHART_TOOLTIP_STYLE}
+                  labelFormatter={(key) => points.find((p) => p.month === key)?.label || key}
+                  formatter={(value) => [`${value}%`, 'Savings rate']}
+                />
+                <Line type="monotone" dataKey="rate" stroke={INCOME_COLOR} strokeWidth={2} dot={{ r: 3, fill: INCOME_COLOR, strokeWidth: 0 }} activeDot={{ r: 5 }} connectNulls={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
     </div>
