@@ -48,12 +48,12 @@ test('periods: the cycle start day can be set to 31, and the pages built on it s
   const { createTestUser, cleanupTestUsers } = require('./helpers')
   const { as } = await createTestUser()
   try {
-    assert.equal((await as.put('/accounts/cycle-start-day').send({ cycleStartDay: 31 })).status, 200)
-    assert.equal((await as.put('/accounts/cycle-start-day').send({ cycleStartDay: 32 })).status, 400)
-    assert.equal((await as.put('/accounts/cycle-start-day').send({ cycleStartDay: 0 })).status, 400)
-    assert.equal((await as.get('/accounts/cycle-start-day')).body.cycleStartDay, 31)
-    for (const path of ['/reports/dashboard', '/reports/dashboard?periodOffset=1', '/reports/cycle-trend', '/transactions', '/budgets', '/reports/expense-breakdown']) {
-      assert.equal((await as.get(path)).status, 200, path)
+    assert.equal((await as.post('/accounts/cycle-start-day/update').send({ cycleStartDay: 31 })).status, 200)
+    assert.equal((await as.post('/accounts/cycle-start-day/update').send({ cycleStartDay: 32 })).status, 400)
+    assert.equal((await as.post('/accounts/cycle-start-day/update').send({ cycleStartDay: 0 })).status, 400)
+    assert.equal((await as.post('/accounts/cycle-start-day/get')).body.cycleStartDay, 31)
+    for (const path of ['/reports/dashboard/get', '/reports/dashboard/get?periodOffset=1', '/reports/cycle-trend/get', '/transactions/list', '/budgets/list', '/reports/expense-breakdown/get']) {
+      assert.equal((await as.post(path)).status, 200, path)
     }
   } finally {
     await cleanupTestUsers()

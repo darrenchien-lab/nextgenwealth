@@ -92,7 +92,7 @@ export function DeleteAccountModal({ onClose, onDeleted }) {
     }
     setDeleting(true)
     try {
-      await request('/auth/account', { method: 'DELETE', body: JSON.stringify({ password }) })
+      await request('/auth/account/delete', { method: 'POST', body: JSON.stringify({ password }) })
       onDeleted()
     } catch (err) {
       setError(err.message || 'Could not delete the account')

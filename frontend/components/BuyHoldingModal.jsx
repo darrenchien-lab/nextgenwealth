@@ -61,7 +61,7 @@ export default function BuyHoldingModal({ holding, accounts, onClose, onBought }
     setSaving(true)
     setError('')
     try {
-      await request(`/investments/${holding.id}/add`, {
+      await request(`/investments/${holding.id}/buy`, {
         method: 'POST',
         body: JSON.stringify({
           quantity,

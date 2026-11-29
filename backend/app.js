@@ -30,7 +30,8 @@ app.use(express.json({ limit: '100kb' }))
 // response is already sent, so it never adds latency to the request itself.
 app.use((req, res, next) => {
   res.on('finish', () => {
-    if (req.method !== 'GET' && req.userId && res.statusCode < 400) {
+    // Routes that only read are marked readOnly (see shared/utils.js).
+    if (req.method !== 'GET' && !req.isRead && req.userId && res.statusCode < 400) {
       reportsService.takeNetWorthSnapshot(req.userId)
         .catch((err) => console.error(`Failed to refresh net worth snapshot for user ${req.userId}:`, err.message))
     }
@@ -38,6 +39,7 @@ app.use((req, res, next) => {
   next()
 })
 
+// The one GET left: hosting services check this address to see the server is up.
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }))
 
 app.use('/auth/login', limits.auth())

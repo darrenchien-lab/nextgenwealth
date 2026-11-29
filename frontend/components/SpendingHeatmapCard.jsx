@@ -22,7 +22,7 @@ export default function SpendingHeatmapCard({ className = '' }) {
     let cancelled = false
     async function load() {
       try {
-        const result = await request(`/reports/cycle-trend?periodOffset=${offset}`)
+        const result = await request(`/reports/cycle-trend/get?periodOffset=${offset}`)
         if (!cancelled) {
           setData(result)
           setError('')

@@ -2,7 +2,7 @@
 const router = require('express').Router()
 const authService = require('../services/auth')
 const { requireAuth } = require('../middleware')
-const { asyncHandler } = require('../shared/utils')
+const { asyncHandler, readOnly } = require('../shared/utils')
 
 router.post('/register', asyncHandler(async (req, res) => {
   const user = await authService.register(req.body || {})
@@ -19,11 +19,11 @@ router.post('/logout', requireAuth, asyncHandler(async (req, res) => {
   res.json({ success: true })
 }))
 
-router.get('/me', requireAuth, asyncHandler(async (req, res) => {
+router.post('/me/get', requireAuth, readOnly, asyncHandler(async (req, res) => {
   res.json({ success: true, user: await authService.getMe(req.userId) })
 }))
 
-router.patch('/me', requireAuth, asyncHandler(async (req, res) => {
+router.post('/me/update', requireAuth, asyncHandler(async (req, res) => {
   res.json({ success: true, user: await authService.updateProfile(req.userId, req.body || {}) })
 }))
 
@@ -37,7 +37,7 @@ router.post('/logout-all', requireAuth, asyncHandler(async (req, res) => {
   res.json({ success: true })
 }))
 
-router.delete('/account', requireAuth, asyncHandler(async (req, res) => {
+router.post('/account/delete', requireAuth, asyncHandler(async (req, res) => {
   await authService.deleteAccount(req.userId, req.body || {})
   res.json({ success: true })
 }))

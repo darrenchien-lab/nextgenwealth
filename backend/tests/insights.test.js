@@ -10,7 +10,7 @@ after(async () => {
 
 test('insights: a new user gets a welcome message', async () => {
   const { as } = await createTestUser()
-  const res = await as.get('/insights')
+  const res = await as.post('/insights/list')
   assert.equal(res.status, 200)
   assert.equal(res.body.source, 'starter')
   assert.equal(res.body.items.length, 1)
@@ -18,14 +18,14 @@ test('insights: a new user gets a welcome message', async () => {
 
 test('insights: a budget that is over its limit is flagged first, with a link to Budgets', async () => {
   const { as } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  const account = (await as.post('/accounts').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 10000000 })).body.account
-  const category = (await as.get('/categories')).body.categories[0]
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const account = (await as.post('/accounts/add').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 10000000 })).body.account
+  const category = (await as.post('/categories/list')).body.categories[0]
   const period = periods.periodKeyForDate(1, new Date())
-  await as.post('/budgets').send({ categoryId: category.id, period, limitAmount: 100000, currency: 'IDR' })
-  await as.post('/transactions').send({ accountId: account.id, type: 'expense', amount: 250000, categoryId: category.id })
+  await as.post('/budgets/add').send({ categoryId: category.id, period, limitAmount: 100000, currency: 'IDR' })
+  await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 250000, categoryId: category.id })
 
-  const res = await as.get('/insights')
+  const res = await as.post('/insights/list')
   assert.equal(res.status, 200)
   assert.equal(res.body.source, 'rule_based')
   const over = res.body.items.find((item) => item.id.startsWith('budget-over-'))
@@ -43,10 +43,10 @@ const dayInMonth = (monthsAgo, day) => {
 
 test('insights: a repeating charge and an unusually big purchase are pointed out in plain words', async () => {
   const { as } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  const account = (await as.post('/accounts').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 50000000 })).body.account
-  const category = (await as.get('/categories')).body.categories[0]
-  const spend = (amount, occurredAt, extra = {}) => as.post('/transactions').send({ accountId: account.id, type: 'expense', amount, occurredAt, categoryId: category.id, ...extra })
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const account = (await as.post('/accounts/add').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 50000000 })).body.account
+  const category = (await as.post('/categories/list')).body.categories[0]
+  const spend = (amount, occurredAt, extra = {}) => as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount, occurredAt, categoryId: category.id, ...extra })
 
   // The same subscription in three different cycles.
   for (const monthsAgo of [2, 1, 0]) await spend(186000, dayInMonth(monthsAgo, 1), { notes: 'Netflix' })
@@ -57,7 +57,7 @@ test('insights: a repeating charge and an unusually big purchase are pointed out
   }
   await spend(400000, dayInMonth(0, 1), { notes: 'Weekend shopping' })
 
-  const res = await as.get('/insights')
+  const res = await as.post('/insights/list')
   assert.equal(res.status, 200)
   const recurring = res.body.items.find((i) => i.id.startsWith('recurring-'))
   assert.ok(recurring, 'expected a repeating-charge finding')
@@ -70,16 +70,16 @@ test('insights: a repeating charge and an unusually big purchase are pointed out
 
 test('insights: the personal summary is off until switched on, then only rephrases the findings', async () => {
   const { as, user } = await createTestUser()
-  const off = await as.get('/insights/summary')
+  const off = await as.post('/insights/summary/get')
   assert.equal(off.body.enabled, false)
   assert.equal(off.body.summary, null)
 
-  const on = await as.put('/insights/preferences').send({ aiSummary: true })
+  const on = await as.post('/insights/preferences/update').send({ aiSummary: true })
   assert.equal(on.status, 200)
   assert.equal(on.body.aiSummary, true)
-  assert.equal((await as.get('/insights/config')).body.aiSummary, true)
+  assert.equal((await as.post('/insights/config/get')).body.aiSummary, true)
   // The old provider settings are gone: nothing can switch the findings to an outside service.
-  assert.equal((await as.put('/insights/config').send({ activeProvider: 'external_ai', providerConfig: { apiKey: 'x', apiUrl: 'http://127.0.0.1' } })).status, 404)
+  assert.equal((await as.put('/insights/config/get').send({ activeProvider: 'external_ai', providerConfig: { apiKey: 'x', apiUrl: 'http://127.0.0.1' } })).status, 404)
 
   const insightSummary = require('../services/insightSummary')
   const items = [{ tone: 'warning', title: 'Dining is running high', text: 'You have spent Rp 500.000 on Dining.' }]

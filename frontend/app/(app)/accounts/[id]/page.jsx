@@ -90,7 +90,7 @@ export default function AccountStatementPage() {
       setLoading(true)
       try {
         const params = new URLSearchParams({ startDate: period.from, endDate: period.to })
-        setStatement(await request(`/accounts/${id}/statement?${params.toString()}`))
+        setStatement(await request(`/accounts/${id}/statement/get?${params.toString()}`))
       } catch (err) {
         setError(err.message || 'Failed to load the account statement')
       } finally {

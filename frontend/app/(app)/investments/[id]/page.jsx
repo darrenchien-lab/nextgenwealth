@@ -67,10 +67,10 @@ export default function HoldingDetailPage() {
 
   useEffect(() => {
     async function load() {
-      request(`/investments/${id}/price-history`).then(setPriceHistory).catch(() => setPriceHistory({ points: [] }))
-      request('/accounts').then((d) => setAccounts(d.accounts)).catch(() => {})
+      request(`/investments/${id}/price-history/get`).then(setPriceHistory).catch(() => setPriceHistory({ points: [] }))
+      request('/accounts/list').then((d) => setAccounts(d.accounts)).catch(() => {})
       try {
-        const data = await request(`/investments/${id}/detail`)
+        const data = await request(`/investments/${id}/detail/get`)
         setHolding(data.holding)
       } catch (err) {
         setError(err.message || 'Failed to load this holding')

@@ -43,13 +43,13 @@ function problemWith(d, context) {
 async function saveDraft(d, context) {
   const num = (v) => Number(v)
   if (d.kind === 'transaction') {
-    return request('/transactions', { method: 'POST', body: JSON.stringify({
+    return request('/transactions/add', { method: 'POST', body: JSON.stringify({
       accountId: num(d.accountId), categoryId: d.categoryId ? num(d.categoryId) : null, type: d.type,
       amount: num(d.amount), occurredAt: d.date, notes: d.notes.trim() || undefined
     }) })
   }
   if (d.kind === 'transfer') {
-    return request('/transfers', { method: 'POST', body: JSON.stringify({
+    return request('/transfers/add', { method: 'POST', body: JSON.stringify({
       fromAccountId: num(d.fromAccountId), toAccountId: num(d.toAccountId), amount: num(d.amount),
       occurredAt: d.date, notes: d.notes.trim() || undefined
     }) })
@@ -60,17 +60,17 @@ async function saveDraft(d, context) {
   const account = context.accounts.find((a) => String(a.id) === String(d.accountId))
   if (d.kind === 'buy' && !d.holdingId) {
     const sameCurrency = account && account.currency === d.currency
-    return request('/investments', { method: 'POST', body: JSON.stringify({
+    return request('/investments/add', { method: 'POST', body: JSON.stringify({
       assetName: d.assetName.trim(), assetType: d.assetType, quantity, currency: d.currency,
       totalSpent: total, price, accountId: sameCurrency ? account.id : undefined, purchasedAt: d.date
     }) })
   }
   if (d.kind === 'buy') {
-    return request(`/investments/${d.holdingId}/add`, { method: 'POST', body: JSON.stringify({
+    return request(`/investments/${d.holdingId}/buy`, { method: 'POST', body: JSON.stringify({
       quantity, price, totalSpent: total, accountId: account ? account.id : undefined, date: d.date
     }) })
   }
-  return request(`/investments/${d.holdingId}/remove`, { method: 'POST', body: JSON.stringify({
+  return request(`/investments/${d.holdingId}/sell`, { method: 'POST', body: JSON.stringify({
     quantity, price, totalReceived: Number(d.total) > 0 ? num(d.total) : undefined, accountId: account ? account.id : undefined, date: d.date
   }) })
 }
@@ -88,9 +88,18 @@ function AccountSelect({ value, onChange, accounts, optional = false }) {
   )
 }
 
+// Not a blocker: the amount is saved in the account's currency, so say so when the person wrote another one.
+function currencyWarning(draft, context) {
+  const id = draft.kind === 'transfer' ? draft.fromAccountId : draft.accountId
+  const account = context.accounts.find((a) => String(a.id) === String(id))
+  if (!draft.statedCurrency || !account || account.currency === draft.statedCurrency) return null
+  return `You wrote ${draft.statedCurrency}, but ${account.name} is in ${account.currency}. The amount will be saved as ${account.currency}, so please check it.`
+}
+
 function DraftRow({ draft, context, status, onChange, onRemove }) {
   const { label, icon: Icon } = KIND_STYLE[draft.kind]
   const problem = problemWith(draft, context)
+  const warnings = [...draft.issues, currencyWarning(draft, context)].filter(Boolean)
   const set = (patch) => onChange({ ...draft, ...patch })
   const saved = status?.state === 'saved'
   const kindIcon = draft.kind === 'transaction' ? (draft.type === 'income' ? ArrowUpRight : ArrowDownRight) : Icon
@@ -164,9 +173,9 @@ function DraftRow({ draft, context, status, onChange, onRemove }) {
         </fieldset>
       )}
 
-      {!saved && draft.issues.length > 0 && (
+      {!saved && warnings.length > 0 && (
         <ul className="mt-2 space-y-0.5">
-          {draft.issues.map((issue) => (
+          {warnings.map((issue) => (
             <li key={issue} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {issue}</li>
           ))}
         </ul>

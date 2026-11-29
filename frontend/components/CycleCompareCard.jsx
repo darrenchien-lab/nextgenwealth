@@ -31,7 +31,7 @@ export default function CycleCompareCard() {
       const params = new URLSearchParams()
       if (a) params.set('a', a)
       if (b) params.set('b', b)
-      setData(await request(`/reports/compare-cycles?${params.toString()}`))
+      setData(await request(`/reports/compare-cycles/get?${params.toString()}`))
       setError('')
     } catch (err) {
       setError(err.message || 'Failed to load the comparison')

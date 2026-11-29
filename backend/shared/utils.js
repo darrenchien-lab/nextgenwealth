@@ -30,7 +30,15 @@ const assertOwned = (row, userId, message = 'Resource not found') => {
   return row
 }
 
+// Every endpoint here is a POST, so the ones that only read say so with this:
+// they must not be treated as a change.
+const readOnly = (req, _res, next) => {
+  req.isRead = true
+  next()
+}
+
 module.exports = {
+  readOnly,
   AppError,
   badRequest,
   unauthorized,

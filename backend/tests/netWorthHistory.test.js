@@ -35,25 +35,25 @@ const snapshotsByDate = async (userId) => {
 test('net worth history: a backdated transaction corrects the saved history from its date, and editing or deleting it does too', async () => {
   const { user, as } = await createTestUser()
   const other = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  const account = (await as.post('/accounts').send({ name: 'Bank', type: 'bank', currency: 'IDR', balance: 1000000 })).body.account
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const account = (await as.post('/accounts/add').send({ name: 'Bank', type: 'bank', currency: 'IDR', balance: 1000000 })).body.account
   await seedSnapshots(user.id, 6)
   await seedSnapshots(other.user.id, 6)
 
-  const created = (await as.post('/transactions').send({ accountId: account.id, type: 'expense', amount: 50000, occurredAt: daysAgo(3) })).body.transaction
+  const created = (await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 50000, occurredAt: daysAgo(3) })).body.transaction
   let history = await snapshotsByDate(user.id)
   assert.equal(history[daysAgo(4)], 1000000) // before the transaction: untouched
   assert.equal(history[daysAgo(3)], 950000)
   assert.equal(history[daysAgo(1)], 950000)
 
   // Moving it two days earlier and making it smaller.
-  await as.patch(`/transactions/${created.id}`).send({ amount: 20000, occurredAt: daysAgo(5) })
+  await as.post(`/transactions/${created.id}/update`).send({ amount: 20000, occurredAt: daysAgo(5) })
   history = await snapshotsByDate(user.id)
   assert.equal(history[daysAgo(6)], 1000000)
   assert.equal(history[daysAgo(5)], 980000)
   assert.equal(history[daysAgo(1)], 980000)
 
-  await as.delete(`/transactions/${created.id}`)
+  await as.post(`/transactions/${created.id}/delete`)
   history = await snapshotsByDate(user.id)
   assert.deepEqual(new Set(Object.entries(history).filter(([d]) => d !== daysAgo(0)).map(([, v]) => v)), new Set([1000000]))
 

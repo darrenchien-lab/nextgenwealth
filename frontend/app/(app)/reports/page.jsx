@@ -122,8 +122,8 @@ export default function ReportsPage() {
     async function load() {
       try {
         const [historyData, targetData] = await Promise.all([
-          request('/reports/net-worth-history'),
-          request('/investments/allocation-targets')
+          request('/reports/net-worth-history/get'),
+          request('/investments/allocation-targets/get')
         ])
         setNetWorthHistory(historyData.history)
         setTargetAllocation(targetData)
@@ -138,7 +138,7 @@ export default function ReportsPage() {
 
   async function loadTargetAllocation(compareOffset) {
     try {
-      setTargetAllocation(await request(`/investments/allocation-targets?compareOffset=${compareOffset}`))
+      setTargetAllocation(await request(`/investments/allocation-targets/get?compareOffset=${compareOffset}`))
     } catch (err) {
       setLoadError(err.message || 'Failed to load allocation')
     }

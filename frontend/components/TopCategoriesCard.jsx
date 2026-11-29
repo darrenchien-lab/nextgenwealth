@@ -17,8 +17,8 @@ export default function TopCategoriesCard({ className = '' }) {
     async function load() {
       try {
         const [now, before] = await Promise.all([
-          request('/reports/expense-breakdown?periodOffset=0'),
-          request('/reports/expense-breakdown?periodOffset=1')
+          request('/reports/expense-breakdown/get?periodOffset=0'),
+          request('/reports/expense-breakdown/get?periodOffset=1')
         ])
         setCurrent(now)
         setPrevious(before)

@@ -34,7 +34,7 @@ export function useProfile() {
     let cancelled = false
     async function load() {
       try {
-        const data = await request('/auth/me')
+        const data = await request('/auth/me/get')
         if (!cancelled) setProfile(data.user)
       } catch {
         // Everything that shows the name just stays generic.

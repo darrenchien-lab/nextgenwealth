@@ -110,7 +110,7 @@ const bearer = (token) => ({ Authorization: `Bearer ${token}` })
 
 test('account: /auth/me returns the signed-in user', async () => {
   const { user, token } = await signedInUser()
-  const res = await request(app).get('/auth/me').set(bearer(token))
+  const res = await request(app).post('/auth/me/get').set(bearer(token))
   assert.equal(res.status, 200)
   assert.equal(res.body.user.email, user.email)
   assert.equal(res.body.user.emailVerified, true)
@@ -131,9 +131,9 @@ test('account: changing the password needs the current one, ends other sessions,
   assert.equal(changed.status, 200)
   assert.ok(changed.body.token)
 
-  assert.equal((await request(app).get('/auth/me').set(bearer(token))).status, 401, 'the old token stops working')
-  assert.equal((await request(app).get('/auth/me').set(bearer(other))).status, 401, 'so does another device')
-  assert.equal((await request(app).get('/auth/me').set(bearer(changed.body.token))).status, 200, 'the replacement works')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 401, 'the old token stops working')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(other))).status, 401, 'so does another device')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(changed.body.token))).status, 200, 'the replacement works')
   assert.equal((await request(app).post('/auth/login').send({ email: user.email, password: 'BrandNewPass456' })).status, 200)
   assert.equal((await request(app).post('/auth/login').send({ email: user.email, password: TEST_PASSWORD })).status, 401)
 })
@@ -142,38 +142,38 @@ test('account: signing out everywhere ends every session', async () => {
   const { user, token } = await signedInUser()
   const other = (await request(app).post('/auth/login').send({ email: user.email, password: TEST_PASSWORD })).body.token
   assert.equal((await request(app).post('/auth/logout-all').set(bearer(token))).status, 200)
-  assert.equal((await request(app).get('/auth/me').set(bearer(token))).status, 401)
-  assert.equal((await request(app).get('/auth/me').set(bearer(other))).status, 401)
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 401)
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(other))).status, 401)
   await new Promise((resolve) => setTimeout(resolve, 1100))
   const again = await request(app).post('/auth/login').send({ email: user.email, password: TEST_PASSWORD })
-  assert.equal((await request(app).get('/auth/me').set(bearer(again.body.token))).status, 200, 'a new login works')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(again.body.token))).status, 200, 'a new login works')
 })
 
 test('account: deleting the account needs the password and removes the user and their data', async () => {
   const { user, token } = await signedInUser()
-  await request(app).post('/accounts').set(bearer(token)).send({ name: 'Doomed', type: 'cash', currency: 'IDR', balance: 100 })
+  await request(app).post('/accounts/add').set(bearer(token)).send({ name: 'Doomed', type: 'cash', currency: 'IDR', balance: 100 })
 
-  const wrong = await request(app).delete('/auth/account').set(bearer(token)).send({ password: 'not-the-password' })
+  const wrong = await request(app).post('/auth/account/delete').set(bearer(token)).send({ password: 'not-the-password' })
   assert.equal(wrong.status, 400)
   assert.equal((await pool.query('SELECT 1 FROM users WHERE id = $1', [user.id])).rowCount, 1, 'still there after a wrong password')
 
-  assert.equal((await request(app).delete('/auth/account').set(bearer(token)).send({ password: TEST_PASSWORD })).status, 200)
+  assert.equal((await request(app).post('/auth/account/delete').set(bearer(token)).send({ password: TEST_PASSWORD })).status, 200)
   assert.equal((await pool.query('SELECT 1 FROM users WHERE id = $1', [user.id])).rowCount, 0)
   assert.equal((await pool.query('SELECT 1 FROM accounts WHERE user_id = $1', [user.id])).rowCount, 0, 'their accounts went with them')
-  assert.equal((await request(app).get('/auth/me').set(bearer(token))).status, 401, 'the old token no longer works')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 401, 'the old token no longer works')
 })
 
 test('account: the display name can be set, trimmed, cleared and is limited in length', async () => {
   const { token } = await signedInUser()
-  assert.equal((await request(app).get('/auth/me').set(bearer(token))).body.user.displayName, null)
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).body.user.displayName, null)
 
-  const set = await request(app).patch('/auth/me').set(bearer(token)).send({ displayName: '   Darren   Chien ' })
+  const set = await request(app).post('/auth/me/update').set(bearer(token)).send({ displayName: '   Darren   Chien ' })
   assert.equal(set.status, 200)
   assert.equal(set.body.user.displayName, 'Darren Chien')
-  assert.equal((await request(app).get('/auth/me').set(bearer(token))).body.user.displayName, 'Darren Chien')
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).body.user.displayName, 'Darren Chien')
 
-  assert.equal((await request(app).patch('/auth/me').set(bearer(token)).send({ displayName: 'x'.repeat(61) })).status, 400)
-  assert.equal((await request(app).patch('/auth/me').set(bearer(token)).send({ displayName: 123 })).status, 400)
-  const cleared = await request(app).patch('/auth/me').set(bearer(token)).send({ displayName: '  ' })
+  assert.equal((await request(app).post('/auth/me/update').set(bearer(token)).send({ displayName: 'x'.repeat(61) })).status, 400)
+  assert.equal((await request(app).post('/auth/me/update').set(bearer(token)).send({ displayName: 123 })).status, 400)
+  const cleared = await request(app).post('/auth/me/update').set(bearer(token)).send({ displayName: '  ' })
   assert.equal(cleared.body.user.displayName, null)
 })

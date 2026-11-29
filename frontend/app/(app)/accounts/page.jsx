@@ -104,7 +104,7 @@ export default function AccountsPage() {
   async function loadAccounts() {
     setLoading(true)
     try {
-      const data = await request('/accounts?includeArchived=true')
+      const data = await request('/accounts/list?includeArchived=true')
       setAccounts(data.accounts)
     } catch (err) {
       setLoadError(err.message || 'Failed to load accounts')
@@ -115,7 +115,7 @@ export default function AccountsPage() {
 
   async function loadTransfers() {
     try {
-      const data = await request('/transfers')
+      const data = await request('/transfers/list')
       setTransfers(data.transfers)
     } catch (err) {
       setActionError(err.message || 'Failed to load transfers')
@@ -124,7 +124,7 @@ export default function AccountsPage() {
 
   async function loadCurrencies() {
     try {
-      const data = await request('/accounts/supported-currencies')
+      const data = await request('/accounts/supported-currencies/list')
       setCurrencies(data.currencies)
     } catch {
       // Falls back to a plain text field's default if this fails to load.
@@ -151,7 +151,7 @@ export default function AccountsPage() {
     const validationMessage = validateAccountForm(form)
     if (validationMessage) { setFormError(validationMessage); return }
     try {
-      await request('/accounts', {
+      await request('/accounts/add', {
         method: 'POST',
         body: JSON.stringify({ ...form, currency: form.currency.toUpperCase(), balance: Number(form.balance || 0) })
       })
@@ -199,7 +199,7 @@ export default function AccountsPage() {
     const delta = newBalance - Number(account.balance)
     try {
       if (delta !== 0) {
-        await request(`/accounts/${account.id}/adjust`, { method: 'PATCH', body: JSON.stringify({ delta, date: balanceDate || undefined }) })
+        await request(`/accounts/${account.id}/adjust`, { method: 'POST', body: JSON.stringify({ delta, date: balanceDate || undefined }) })
         loadAccounts()
       }
       setEditingBalanceId(null)
@@ -213,7 +213,7 @@ export default function AccountsPage() {
     setDeletingAccount(null)
     setActionError('')
     try {
-      await request(`/accounts/${account.id}`, { method: 'DELETE' })
+      await request(`/accounts/${account.id}/delete`, { method: 'POST' })
       loadAccounts()
     } catch (err) {
       setActionError(err.message || 'Failed to delete account')
@@ -226,7 +226,7 @@ export default function AccountsPage() {
     const validationMessage = validateTransferForm(transferForm)
     if (validationMessage) { setTransferError(validationMessage); return }
     try {
-      await request('/transfers', {
+      await request('/transfers/add', {
         method: 'POST',
         body: JSON.stringify({
           fromAccountId: Number(transferForm.fromAccountId),

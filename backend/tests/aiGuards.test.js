@@ -17,16 +17,16 @@ const dayInMonth = (monthsAgo, day) => {
 
 test('insights: something bought every day is not called a subscription', async () => {
   const { as } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  const account = (await as.post('/accounts').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 50000000 })).body.account
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const account = (await as.post('/accounts/add').send({ name: 'Main', type: 'bank', currency: 'IDR', balance: 50000000 })).body.account
   // "lunch" at about the same price on several days of each of three cycles, and a real subscription once per cycle.
   for (const monthsAgo of [2, 1, 0]) {
     for (const dayOfMonth of [1, 2, 3, 4, 5]) {
-      await as.post('/transactions').send({ accountId: account.id, type: 'expense', amount: 45000, occurredAt: dayInMonth(monthsAgo, dayOfMonth), notes: 'Lunch' })
+      await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 45000, occurredAt: dayInMonth(monthsAgo, dayOfMonth), notes: 'Lunch' })
     }
-    await as.post('/transactions').send({ accountId: account.id, type: 'expense', amount: 120000, occurredAt: dayInMonth(monthsAgo, 1), notes: 'Spotify' })
+    await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 120000, occurredAt: dayInMonth(monthsAgo, 1), notes: 'Spotify' })
   }
-  const items = (await as.get('/insights')).body.items.filter((i) => i.id.startsWith('recurring-'))
+  const items = (await as.post('/insights/list')).body.items.filter((i) => i.id.startsWith('recurring-'))
   assert.ok(items.some((i) => i.title.includes('Spotify')), 'the monthly subscription should be found')
   assert.equal(items.some((i) => i.title.includes('Lunch')), false, 'daily lunch is not a subscription')
 })

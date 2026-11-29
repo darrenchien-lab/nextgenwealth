@@ -69,7 +69,7 @@ export default function DashboardPage() {
   useEffect(() => {
     async function loadAttention() {
       try {
-        const data = await request('/insights')
+        const data = await request('/insights/list')
         setAttention((data.items || []).filter((i) => i.tone === 'warning'))
       } catch {
         setAttention([])
@@ -90,27 +90,27 @@ export default function DashboardPage() {
     async function load() {
       try {
         const [summaryData, trendsData, allocationData, cycleTrendData, previousTrendData, budgetTrendData, breakdownData, billsData, goalsData, ratesData, netWorthTrendData, budgetsData, categoriesData, accountsData] = await Promise.all([
-          request(`/reports/dashboard?periodOffset=${periodOffset}`),
-          request('/reports/trends?months=6'),
-          request(`/reports/asset-allocation?periodOffset=${periodOffset}`),
-          request(`/reports/cycle-trend?periodOffset=${periodOffset}`),
-          request(`/reports/cycle-trend?periodOffset=${periodOffset + 1}`),
-          request(`/reports/cycle-trend?periodOffset=${periodOffset}&budgeted=1`),
-          request(`/reports/expense-breakdown?periodOffset=${periodOffset}`),
-          request('/bills/upcoming'),
-          request('/goals'),
-          request('/accounts/exchange-rates'),
-          request(`/reports/net-worth-cycle?periodOffset=${periodOffset}`),
-          request(`/budgets?periodOffset=${periodOffset}`),
-          request('/categories'),
-          request('/accounts')
+          request(`/reports/dashboard/get?periodOffset=${periodOffset}`),
+          request('/reports/trends/get?months=6'),
+          request(`/reports/asset-allocation/get?periodOffset=${periodOffset}`),
+          request(`/reports/cycle-trend/get?periodOffset=${periodOffset}`),
+          request(`/reports/cycle-trend/get?periodOffset=${periodOffset + 1}`),
+          request(`/reports/cycle-trend/get?periodOffset=${periodOffset}&budgeted=1`),
+          request(`/reports/expense-breakdown/get?periodOffset=${periodOffset}`),
+          request('/bills/upcoming/list'),
+          request('/goals/list'),
+          request('/accounts/exchange-rates/get'),
+          request(`/reports/net-worth-cycle/get?periodOffset=${periodOffset}`),
+          request(`/budgets/list?periodOffset=${periodOffset}`),
+          request('/categories/list'),
+          request('/accounts/list')
         ])
         // The newest transactions overall for this cycle (so something just
         // recorded, even with an older date, shows up); for last cycle, that
         // cycle's own latest, like every other card on the page.
         const recentData = periodOffset === 1
-          ? await request(`/transactions?period=${budgetsData.period}&limit=7`)
-          : await request('/transactions?limit=7')
+          ? await request(`/transactions/list?period=${budgetsData.period}&limit=7`)
+          : await request('/transactions/list?limit=7')
         setSummary(summaryData)
         setTrends(trendsData.trends)
         setAllocation(allocationData)
@@ -148,7 +148,7 @@ export default function DashboardPage() {
     setPayingBill(null)
     try {
       await request(`/bills/${bill.id}/pay`, { method: 'POST', body: JSON.stringify({ paidOn: payDate || undefined }) })
-      const billsData = await request('/bills/upcoming')
+      const billsData = await request('/bills/upcoming/list')
       setUpcomingBills(billsData.bills)
       setBillsTotal({ total: billsData.total, displayCurrency: billsData.displayCurrency })
     } catch (err) {

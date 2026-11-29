@@ -2,11 +2,11 @@
 const router = require('express').Router()
 const transactionsService = require('../services/transactions')
 const { requireAuth } = require('../middleware')
-const { asyncHandler } = require('../shared/utils')
+const { asyncHandler, readOnly } = require('../shared/utils')
 
 router.use(requireAuth)
 
-router.post('/', asyncHandler(async (req, res) => {
+router.post('/add', asyncHandler(async (req, res) => {
   const body = req.body || {}
   const transaction = body.recurrence
     ? await transactionsService.createRecurringTransaction(req.userId, body)
@@ -14,7 +14,7 @@ router.post('/', asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, transaction })
 }))
 
-router.get('/', asyncHandler(async (req, res) => {
+router.post('/list', readOnly, asyncHandler(async (req, res) => {
   const { startDate, endDate, period, accountId, categoryId, type, limit } = req.query
   const transactions = await transactionsService.listTransactions(req.userId, {
     startDate,
@@ -34,12 +34,12 @@ router.get('/', asyncHandler(async (req, res) => {
   })
 }))
 
-router.patch('/:id', asyncHandler(async (req, res) => {
+router.post('/:id/update', asyncHandler(async (req, res) => {
   const transaction = await transactionsService.updateTransaction(req.userId, Number(req.params.id), req.body || {})
   res.json({ success: true, transaction })
 }))
 
-router.delete('/:id', asyncHandler(async (req, res) => {
+router.post('/:id/delete', asyncHandler(async (req, res) => {
   await transactionsService.deleteTransaction(req.userId, Number(req.params.id))
   res.json({ success: true })
 }))

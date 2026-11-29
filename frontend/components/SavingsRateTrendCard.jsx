@@ -18,7 +18,7 @@ export default function SavingsRateTrendCard({ className = '' }) {
   useEffect(() => {
     async function load() {
       try {
-        const data = await request('/reports/trends?months=12')
+        const data = await request('/reports/trends/get?months=12')
         setPoints(data.trends.map((t) => ({
           month: t.month,
           label: t.periodLabel,

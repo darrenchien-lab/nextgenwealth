@@ -149,7 +149,7 @@ export default function SettingsPage() {
   useEffect(() => {
     async function loadCurrency() {
       try {
-        const data = await request('/accounts/display-currency')
+        const data = await request('/accounts/display-currency/get')
         setCurrentCurrency(data.displayCurrency)
         setSelectedCurrency(data.displayCurrency)
       } catch (err) {
@@ -160,7 +160,7 @@ export default function SettingsPage() {
     }
     async function loadCycle() {
       try {
-        const data = await request('/accounts/cycle-start-day')
+        const data = await request('/accounts/cycle-start-day/get')
         setCurrentCycleDay(data.cycleStartDay)
         setSelectedCycleDay(data.cycleStartDay)
       } catch (err) {
@@ -171,7 +171,7 @@ export default function SettingsPage() {
     }
     async function loadMe() {
       try {
-        const user = (await request('/auth/me')).user
+        const user = (await request('/auth/me/get')).user
         setMe(user)
         setNameInput(user.displayName || '')
       } catch {
@@ -205,7 +205,7 @@ export default function SettingsPage() {
     setCurrencySaved(false)
     setCurrencySaving(true)
     try {
-      const result = await request('/accounts/display-currency', { method: 'PUT', body: JSON.stringify({ currency: selectedCurrency }) })
+      const result = await request('/accounts/display-currency/update', { method: 'POST', body: JSON.stringify({ currency: selectedCurrency }) })
       setCurrentCurrency(result.displayCurrency)
       setSelectedCurrency(result.displayCurrency)
       setCurrencySaved(true)
@@ -221,7 +221,7 @@ export default function SettingsPage() {
     setCycleSaved(false)
     setCycleSaving(true)
     try {
-      const result = await request('/accounts/cycle-start-day', { method: 'PUT', body: JSON.stringify({ cycleStartDay: Number(selectedCycleDay) }) })
+      const result = await request('/accounts/cycle-start-day/update', { method: 'POST', body: JSON.stringify({ cycleStartDay: Number(selectedCycleDay) }) })
       setCurrentCycleDay(result.cycleStartDay)
       setSelectedCycleDay(result.cycleStartDay)
       setCycleSaved(true)
@@ -247,7 +247,7 @@ export default function SettingsPage() {
     setNameSaved(false)
     setNameSaving(true)
     try {
-      const user = (await request('/auth/me', { method: 'PATCH', body: JSON.stringify({ displayName: nameInput }) })).user
+      const user = (await request('/auth/me/update', { method: 'POST', body: JSON.stringify({ displayName: nameInput }) })).user
       setMe(user)
       setNameInput(user.displayName || '')
       setNameSaved(true)

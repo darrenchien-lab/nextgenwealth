@@ -80,6 +80,7 @@ const buildInstruction = ({ today, context }) => [
   'Amounts are plain numbers in the currency given or implied, never strings. Indonesian shorthand: "rb"/"ribu"/"k" = x1,000; "jt"/"juta" = x1,000,000; "miliar"/"M" = x1,000,000,000; "10.000" in Indonesian text means ten thousand.',
   'For stocks quoted in lots ("10 lot"), set quantity to 10 and quantityUnit to "lot". Otherwise quantityUnit is "units". Never convert lots yourself.',
   'account/toAccount/category must be copied from these lists when something matches; otherwise leave null. Do not invent names or amounts, and use null for anything not stated.',
+  'notes is a short label of WHAT it was for, 1 to 4 words in the same language as the note, e.g. "aku bayar uang listrik 1200 pakai BCA kemarin" -> "uang listrik"; "lunch 45k from GoPay" -> "lunch". Never copy the whole sentence, and leave out amounts, currencies, account names, dates and words like "aku", "bayar", "pakai". Use null if nothing says what it was for.',
   'One entry per distinct activity. If nothing in the text is a financial activity, return an empty actions list.',
   `Accounts: ${context.accounts.map((a) => `${a.name} (${a.currency})`).join('; ') || 'none'}`,
   `Categories: ${context.categories.map((c) => c.name).join('; ') || 'none'}`,
@@ -107,6 +108,25 @@ const findByName = (items, name, getName, label) => {
   return { issue: `We couldn't find ${label === 'account' ? 'an' : 'a'} ${label} called "${name}".` }
 }
 
+// Words too general to count as naming an account.
+const GENERIC_ACCOUNT_WORDS = new Set(['bank', 'uang', 'account', 'akun', 'rekening', 'kartu', 'card'])
+const wordsOf = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+
+// Did the person actually name this account? The model sometimes picks one anyway.
+const isMentioned = (text, name) => {
+  if (String(text).toLowerCase().includes(String(name).toLowerCase())) return true
+  const said = new Set(wordsOf(text))
+  return said.has(normalize(name)) || wordsOf(name).some((w) => w.length > 1 && !GENERIC_ACCOUNT_WORDS.has(w) && said.has(w))
+}
+
+// Currencies people name in their notes. A letter before or after means it is part of another word.
+const CURRENCY_WORDS = {
+  IDR: 'rp|idr|rupiah', TWD: 'ntd|twd|nt\$', USD: 'usd|us\$', SGD: 'sgd', MYR: 'myr|ringgit',
+  JPY: 'jpy|yen', EUR: 'eur|euro', HKD: 'hkd', CNY: 'cny|rmb|yuan'
+}
+const currenciesIn = (text) => Object.keys(CURRENCY_WORDS)
+  .filter((code) => new RegExp(`(?<![a-z])(?:${CURRENCY_WORDS[code]})(?![a-z])`, 'i').test(text))
+
 const positive = (n) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null)
 const round2 = (n) => Math.round(n * 100) / 100
 
@@ -125,19 +145,30 @@ const resolveDate = (value, today, issues) => {
   return value
 }
 
-const resolveDrafts = (raw, context, today) => {
+const resolveDrafts = (raw, context, today, text = '') => {
+  const named = currenciesIn(text)
   const actions = Array.isArray(raw?.actions) ? raw.actions.slice(0, 20) : []
   const onlyAccount = context.accounts.length === 1 ? context.accounts[0] : null
+
+  // A note must use the person's own words; the model sometimes makes one up.
+  const said = new Set(wordsOf(text))
+  const ownNote = (note) => (note && wordsOf(note).every((w) => said.has(w)) ? note : '')
 
   return actions.map((a, index) => {
     const issues = []
     const base = { id: `draft-${index}`, kind: a.kind, date: resolveDate(a.date, today, issues), issues }
+    // An account the person didn't name is left empty for them to choose
+    // (unless they only have one).
     const pickAccount = (name) => {
       if (!name) return onlyAccount
       const { item, issue } = findByName(context.accounts, name, (x) => x.name, 'account')
       if (issue) issues.push(issue)
+      if (item && !isMentioned(text, item.name)) return onlyAccount
       return item || null
     }
+    // The currency the person wrote, so the page can warn when the chosen account uses another one.
+    const modelCurrency = String(a.currency || '').toUpperCase()
+    const statedCurrency = named.length === 1 ? named[0] : (named.includes(modelCurrency) ? modelCurrency : null)
 
     if (a.kind === 'transaction') {
       const account = pickAccount(a.account)
@@ -145,17 +176,18 @@ const resolveDrafts = (raw, context, today) => {
       if (issue) issues.push(issue)
       const amount = positive(a.amount)
       if (!amount) issues.push("We couldn't find an amount.")
-      return { ...base, type: a.txType === 'income' ? 'income' : 'expense', amount, accountId: account?.id ?? null, categoryId: category?.id ?? null, notes: a.notes || '' }
+      return { ...base, type: a.txType === 'income' ? 'income' : 'expense', amount, accountId: account?.id ?? null, categoryId: category?.id ?? null, notes: ownNote(a.notes), statedCurrency }
     }
 
     if (a.kind === 'transfer') {
       const from = pickAccount(a.account)
-      const { item: to, issue } = a.toAccount ? findByName(context.accounts, a.toAccount, (x) => x.name, 'account') : {}
+      const { item: found, issue } = a.toAccount ? findByName(context.accounts, a.toAccount, (x) => x.name, 'account') : {}
       if (issue) issues.push(issue)
+      const to = found && isMentioned(text, found.name) ? found : null
       const amount = positive(a.amount)
       if (!amount) issues.push("We couldn't find an amount.")
       if (!to && !issue) issues.push('Which account is it going to?')
-      return { ...base, amount, fromAccountId: from?.id ?? null, toAccountId: to?.id ?? null, notes: a.notes || '' }
+      return { ...base, amount, fromAccountId: from?.id ?? null, toAccountId: to?.id ?? null, notes: ownNote(a.notes), statedCurrency }
     }
 
     if (a.kind === 'buy' || a.kind === 'sell') {
@@ -211,7 +243,7 @@ const parse = async (userId, text, { callModel = askModel, now = new Date() } = 
     usage.set(userId, (usage.get(userId) || []).slice(0, -1))
     throw err
   }
-  const drafts = resolveDrafts(raw, context, now)
+  const drafts = resolveDrafts(raw, context, now, text)
 
   return {
     drafts,

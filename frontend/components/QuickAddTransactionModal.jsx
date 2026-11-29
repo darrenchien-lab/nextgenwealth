@@ -47,7 +47,7 @@ export default function QuickAddTransactionModal({ accounts, categories, onClose
     if (!account) return setError('Choose an account.')
     setSaving(true)
     try {
-      await request('/transactions', {
+      await request('/transactions/add', {
         method: 'POST',
         body: JSON.stringify({
           accountId: account.id,

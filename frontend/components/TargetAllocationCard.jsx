@@ -66,8 +66,8 @@ export default function TargetAllocationCard({ data, onCompareChange, onSaved })
     if (targets.length === 0) return setSaveError('Add at least one category.')
     setSaving(true)
     try {
-      const saved = await request('/investments/allocation-targets', {
-        method: 'PUT',
+      const saved = await request('/investments/allocation-targets/update', {
+        method: 'POST',
         body: JSON.stringify({ targets, targetCagr: targetCagr === '' ? null : Number(targetCagr) })
       })
       setEditing(false)

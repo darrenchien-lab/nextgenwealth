@@ -65,7 +65,7 @@ export default function SellHoldingModal({ holding, accounts, onClose, onSold })
     setSaving(true)
     setError('')
     try {
-      await request(`/investments/${holding.id}/remove`, {
+      await request(`/investments/${holding.id}/sell`, {
         method: 'POST',
         body: JSON.stringify({
           quantity,

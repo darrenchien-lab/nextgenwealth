@@ -35,7 +35,7 @@ export function useSupportedCurrencies() {
     async function init() {
       if (!cached) {
         try {
-          cached = (await request('/accounts/supported-currencies')).currencies
+          cached = (await request('/accounts/supported-currencies/list')).currencies
         } catch {
           return
         }

@@ -20,7 +20,7 @@ test('security: only the app\'s own websites are allowed to call the API from a 
   assert.equal(evil.headers['access-control-allow-origin'], undefined)
   // A request with no Origin (curl, server to server) is still answered; private routes need a login anyway.
   assert.equal((await request(app).get('/healthz')).status, 200)
-  assert.equal((await request(app).get('/accounts')).status, 401)
+  assert.equal((await request(app).post('/accounts/list')).status, 401)
 })
 
 test('security: the server does not say it is Express', async () => {

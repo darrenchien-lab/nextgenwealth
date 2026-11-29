@@ -12,9 +12,9 @@ const NOW = new Date(2026, 10, 13) // 13 Nov 2026
 
 test('smart entry: a stock bought in lots becomes shares, and the missing figure is worked out', async () => {
   const { as, user } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  await as.post('/accounts').send({ name: 'BCA', type: 'bank', currency: 'IDR', balance: 50000000 })
-  await as.post('/accounts').send({ name: 'Gopay', type: 'e_wallet', currency: 'IDR', balance: 100000 })
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  await as.post('/accounts/add').send({ name: 'BCA', type: 'bank', currency: 'IDR', balance: 50000000 })
+  await as.post('/accounts/add').send({ name: 'Gopay', type: 'e_wallet', currency: 'IDR', balance: 100000 })
 
   const fake = async () => ({
     actions: [
@@ -22,7 +22,7 @@ test('smart entry: a stock bought in lots becomes shares, and the missing figure
       { kind: 'transaction', date: '2026-11-13', txType: 'expense', amount: 45000, account: 'Gopay', category: null, notes: 'makan siang' }
     ]
   })
-  const result = await smartEntry.parse(user.id, 'kemarin beli BBCA 10 lot 9200, makan siang 45rb gopay', { callModel: fake, now: NOW })
+  const result = await smartEntry.parse(user.id, 'kemarin beli BBCA 10 lot 9200 dari bca, makan siang 45rb gopay', { callModel: fake, now: NOW })
 
   assert.equal(result.drafts.length, 2)
   const buy = result.drafts[0]
@@ -45,8 +45,8 @@ test('smart entry: a stock bought in lots becomes shares, and the missing figure
 
 test('smart entry: unclear parts are flagged instead of guessed', async () => {
   const { as, user } = await createTestUser()
-  await as.post('/accounts').send({ name: 'BCA Utama', type: 'bank', currency: 'IDR', balance: 1000 })
-  await as.post('/accounts').send({ name: 'BCA Tabungan', type: 'bank', currency: 'IDR', balance: 1000 })
+  await as.post('/accounts/add').send({ name: 'BCA Utama', type: 'bank', currency: 'IDR', balance: 1000 })
+  await as.post('/accounts/add').send({ name: 'BCA Tabungan', type: 'bank', currency: 'IDR', balance: 1000 })
 
   const fake = async () => ({
     actions: [
@@ -75,8 +75,8 @@ test('smart entry: unclear parts are flagged instead of guessed', async () => {
 
 test('smart entry: buying more of a holding the person already has points at that holding', async () => {
   const { as, user } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
-  const holding = (await as.post('/investments').send({ assetName: 'Bank Central Asia', assetType: 'stock', quantity: 100, currency: 'IDR', totalSpent: 900000, price: 9000 })).body.holding
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
+  const holding = (await as.post('/investments/add').send({ assetName: 'Bank Central Asia', assetType: 'stock', quantity: 100, currency: 'IDR', totalSpent: 900000, price: 9000 })).body.holding
 
   const fake = async () => ({ actions: [{ kind: 'buy', assetName: 'bank central', quantity: 200, price: 9500 }] })
   const { drafts } = await smartEntry.parse(user.id, 'tambah 200 bank central 9500', { callModel: fake, now: NOW })
@@ -85,13 +85,40 @@ test('smart entry: buying more of a holding the person already has points at tha
   assert.equal(drafts[0].total, 1900000)
 })
 
+test('smart entry: an account the person did not name is left empty, and the written currency is reported', () => {
+  const context = {
+    accounts: [{ id: 1, name: 'Cathay Bank', currency: 'TWD' }, { id: 2, name: 'Cash', currency: 'TWD' }, { id: 3, name: 'BCA', currency: 'IDR' }],
+    categories: [], holdings: [], displayCurrency: 'IDR'
+  }
+  const read = (text, action) => smartEntry.resolveDrafts({ actions: [{ kind: 'transaction', txType: 'expense', amount: 1200, ...action }] }, context, NOW, text)[0]
+
+  // The model guessed an account nobody mentioned.
+  assert.equal(read('bayar listrik 1200', { account: 'Cathay Bank' }).accountId, null)
+  // "bank" alone does not name it, but its own word does.
+  assert.equal(read('bayar listrik 1200 lewat bank', { account: 'Cathay Bank' }).accountId, null)
+  assert.equal(read('bayar listrik 1200 pakai cathay', { account: 'Cathay Bank' }).accountId, 1)
+  assert.equal(read('bayar listrik 1200 pakai cash', { account: 'Cash' }).accountId, 2)
+
+  assert.equal(read('bayar listrik 1200ntd pakai bca', { account: 'BCA' }).statedCurrency, 'TWD')
+  assert.equal(read('bayar listrik Rp1200', {}).statedCurrency, 'IDR')
+  assert.equal(read('bayar listrik 1200', {}).statedCurrency, null)
+
+  // A note the person never wrote is dropped.
+  assert.equal(read('bayar listrik 1200', { notes: 'listrik' }).notes, 'listrik')
+  assert.equal(read('bayar 500', { notes: 'uang listrik' }).notes, '')
+
+  // With only one account there is nothing to choose.
+  const one = { ...context, accounts: [context.accounts[1]] }
+  assert.equal(smartEntry.resolveDrafts({ actions: [{ kind: 'transaction', amount: 5 }] }, one, NOW, 'kopi 5')[0].accountId, 2)
+})
+
 test('smart entry: empty or oversized text is rejected, and nothing is saved by reading', async () => {
   const { as, user } = await createTestUser()
   await assert.rejects(smartEntry.parse(user.id, '   ', { callModel: async () => ({ actions: [] }) }), /Tell us what happened/)
   await assert.rejects(smartEntry.parse(user.id, 'x'.repeat(smartEntry.MAX_TEXT + 1), { callModel: async () => ({ actions: [] }) }), /keep it under/)
 
   await smartEntry.parse(user.id, 'beli kopi 25rb', { callModel: async () => ({ actions: [{ kind: 'transaction', txType: 'expense', amount: 25000 }] }), now: NOW })
-  const list = await as.get('/transactions')
+  const list = await as.post('/transactions/list')
   assert.equal(list.body.transactions.length, 0)
 })
 

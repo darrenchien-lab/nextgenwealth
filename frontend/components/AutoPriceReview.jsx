@@ -24,7 +24,7 @@ export default function AutoPriceReview({ onClose, onDone }) {
   useEffect(() => {
     async function load() {
       try {
-        const { suggestions } = await request('/investments/market/suggestions')
+        const { suggestions } = await request('/investments/market/suggestions/list')
         setRows(suggestions)
         const initial = {}
         for (const s of suggestions) initial[s.holdingId] = s.recommended >= 0 ? keyOf(s.candidates[s.recommended]) : 'manual'
@@ -54,7 +54,7 @@ export default function AutoPriceReview({ onClose, onDone }) {
     for (const row of chosen) {
       const [source, ...rest] = choice[row.holdingId].split(':')
       try {
-        await request(`/investments/${row.holdingId}/price-source`, { method: 'PUT', body: JSON.stringify({ source, symbol: rest.join(':') }) })
+        await request(`/investments/${row.holdingId}/price-source/update`, { method: 'POST', body: JSON.stringify({ source, symbol: rest.join(':') }) })
       } catch (err) {
         failed.push(`${row.assetName}: ${err.message}`)
       }

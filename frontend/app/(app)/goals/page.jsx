@@ -155,7 +155,7 @@ export default function GoalsPage() {
 
   async function loadGoals() {
     try {
-      const data = await request('/goals')
+      const data = await request('/goals/list')
       setGoals(data.goals)
     } catch (err) {
       setLoadError(err.message || 'Failed to load goals')
@@ -167,8 +167,8 @@ export default function GoalsPage() {
   useEffect(() => {
     function init() {
       loadGoals()
-      request('/accounts').then((d) => setAccounts(d.accounts)).catch(() => {})
-      request('/investments/portfolio').then((d) => { setHoldings(d.holdings); setDisplayCurrency(d.displayCurrency || 'IDR') }).catch(() => {})
+      request('/accounts/list').then((d) => setAccounts(d.accounts)).catch(() => {})
+      request('/investments/portfolio/get').then((d) => { setHoldings(d.holdings); setDisplayCurrency(d.displayCurrency || 'IDR') }).catch(() => {})
     }
     init()
   }, [])
@@ -181,7 +181,7 @@ export default function GoalsPage() {
     setEditingGoal({})
     // What an emergency fund could be, from the person's own spending; the form just goes without it if this fails.
     setSuggestion(null)
-    request('/goals/suggestions').then(setSuggestion).catch(() => {})
+    request('/goals/suggestions/get').then(setSuggestion).catch(() => {})
   }
 
   function openEdit(goal) {
@@ -224,8 +224,8 @@ export default function GoalsPage() {
     const body = { name: form.name.trim(), targetAmount: Number(form.targetAmount), targetDate: form.targetDate || null, currency: form.currency, sources }
     setSaving(true)
     try {
-      if (editingGoal.id) await request(`/goals/${editingGoal.id}`, { method: 'PATCH', body: JSON.stringify(body) })
-      else await request('/goals', { method: 'POST', body: JSON.stringify(body) })
+      if (editingGoal.id) await request(`/goals/${editingGoal.id}/update`, { method: 'POST', body: JSON.stringify(body) })
+      else await request('/goals/add', { method: 'POST', body: JSON.stringify(body) })
       setEditingGoal(null)
       loadGoals()
     } catch (err) {
@@ -255,7 +255,7 @@ export default function GoalsPage() {
     const goal = deletingGoal
     setDeletingGoal(null)
     try {
-      await request(`/goals/${goal.id}`, { method: 'DELETE' })
+      await request(`/goals/${goal.id}/delete`, { method: 'POST' })
       loadGoals()
     } catch (err) {
       setActionError(err.message || 'Failed to delete goal')

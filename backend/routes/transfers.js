@@ -2,16 +2,16 @@
 const router = require('express').Router()
 const transfersService = require('../services/transfers')
 const { requireAuth } = require('../middleware')
-const { asyncHandler } = require('../shared/utils')
+const { asyncHandler, readOnly } = require('../shared/utils')
 
 router.use(requireAuth)
 
-router.post('/', asyncHandler(async (req, res) => {
+router.post('/add', asyncHandler(async (req, res) => {
   const transfer = await transfersService.createTransfer(req.userId, req.body || {})
   res.status(201).json({ success: true, transfer })
 }))
 
-router.get('/', asyncHandler(async (req, res) => {
+router.post('/list', readOnly, asyncHandler(async (req, res) => {
   const transfers = await transfersService.listTransfers(req.userId)
   res.json({ success: true, transfers })
 }))

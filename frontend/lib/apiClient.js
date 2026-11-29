@@ -39,12 +39,15 @@ export async function request(path, options = {}) {
   // backend not running yet or briefly restarting. Reads are retried for a
   // few seconds to ride that out; writes are not, since a write that did
   // reach the server must never be sent twice.
-  const method = (options.method || 'GET').toUpperCase()
-  const attempts = method === 'GET' ? NETWORK_RETRIES + 1 : 1
+  // The API takes POST for everything. A call that names no method is a read,
+  // so it is the safe kind to retry; a write always says method: 'POST'.
+  const isRead = !options.method
+  const method = (options.method || 'POST').toUpperCase()
+  const attempts = isRead ? NETWORK_RETRIES + 1 : 1
   let response
   for (let attempt = 1; !response; attempt++) {
     try {
-      response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+      response = await fetch(`${API_BASE_URL}${path}`, { ...options, method, headers })
     } catch {
       if (attempt >= attempts) {
         throw new ApiError(`Can't reach the server at ${API_BASE_URL}. Make sure the backend is running, then refresh the page.`, 0, 'NETWORK_ERROR')

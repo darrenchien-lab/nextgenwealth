@@ -162,8 +162,8 @@ export default function TransactionsPage() {
 
   async function loadReference() {
     const [accountsData, categoriesData] = await Promise.all([
-      request('/accounts'),
-      request('/categories')
+      request('/accounts/list'),
+      request('/categories/list')
     ])
     setAccounts(accountsData.accounts)
     setCategories(categoriesData.categories)
@@ -195,7 +195,7 @@ export default function TransactionsPage() {
         if (value) params.set(key, value)
       })
       if (!usesDates) params.set('period', activePeriod)
-      const data = await request(`/transactions?${params.toString()}`)
+      const data = await request(`/transactions/list?${params.toString()}`)
       setTransactions(data.transactions)
       setCycle(usesDates ? null : { period: data.period, periodLabel: data.periodLabel, currentPeriod: data.currentPeriod })
     } catch (err) {
@@ -297,7 +297,7 @@ export default function TransactionsPage() {
         notes: form.notes || undefined,
         countInNextCycle: form.countInNextCycle
       }
-      await request('/transactions', { method: 'POST', body: JSON.stringify(payload) })
+      await request('/transactions/add', { method: 'POST', body: JSON.stringify(payload) })
       resetForm()
       setShowForm(false)
       loadTransactions()
@@ -348,7 +348,7 @@ export default function TransactionsPage() {
         notes: editForm.notes,
         countInNextCycle: editForm.countInNextCycle
       }
-      await request(`/transactions/${editingTxn.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
+      await request(`/transactions/${editingTxn.id}/update`, { method: 'POST', body: JSON.stringify(payload) })
       closeEdit()
       loadTransactions()
       loadReference()
@@ -361,7 +361,7 @@ export default function TransactionsPage() {
   // the inline "Add" button and the main form's submit, so a name typed in
   // the new-category box is saved even if "Add" was never clicked.
   async function addCategory(name) {
-    const data = await request('/categories', { method: 'POST', body: JSON.stringify({ name }) })
+    const data = await request('/categories/add', { method: 'POST', body: JSON.stringify({ name }) })
     setCategories((prev) => [...prev, data.category].sort((a, b) => a.name.localeCompare(b.name)))
     setForm((f) => ({ ...f, categoryId: String(data.category.id) }))
     setNewCategoryName('')
@@ -384,7 +384,7 @@ export default function TransactionsPage() {
     const txn = deletingTxn
     setDeletingTxn(null)
     try {
-      await request(`/transactions/${txn.id}`, { method: 'DELETE' })
+      await request(`/transactions/${txn.id}/delete`, { method: 'POST' })
       loadTransactions()
       loadReference()
     } catch (err) {
@@ -398,7 +398,7 @@ export default function TransactionsPage() {
   async function handleQuickCategoryChange(txn, categoryId) {
     setQuickEditError('')
     try {
-      await request(`/transactions/${txn.id}`, { method: 'PATCH', body: JSON.stringify({ categoryId: Number(categoryId) }) })
+      await request(`/transactions/${txn.id}/update`, { method: 'POST', body: JSON.stringify({ categoryId: Number(categoryId) }) })
       setQuickEditId(null)
       loadTransactions()
     } catch (err) {

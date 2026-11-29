@@ -46,7 +46,7 @@ export default function InsightsPage() {
   async function loadSummary() {
     setSummaryLoading(true)
     try {
-      const data = await request('/insights/summary')
+      const data = await request('/insights/summary/get')
       setSummary(data.summary)
     } catch {
       setSummary(null)
@@ -58,7 +58,7 @@ export default function InsightsPage() {
   useEffect(() => {
     async function init() {
       try {
-        const [data, config] = await Promise.all([request('/insights'), request('/insights/config')])
+        const [data, config] = await Promise.all([request('/insights/list'), request('/insights/config/get')])
         setInsights(data)
         setAiSummary(!!config.aiSummary)
         if (config.aiSummary) loadSummary()
@@ -75,7 +75,7 @@ export default function InsightsPage() {
     const next = !aiSummary
     setToggling(true)
     try {
-      await request('/insights/preferences', { method: 'PUT', body: JSON.stringify({ aiSummary: next }) })
+      await request('/insights/preferences/update', { method: 'POST', body: JSON.stringify({ aiSummary: next }) })
       setAiSummary(next)
       setSummary(null)
       if (next) loadSummary()

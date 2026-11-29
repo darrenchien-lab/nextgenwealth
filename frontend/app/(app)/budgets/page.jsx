@@ -55,10 +55,10 @@ export default function BudgetsPage() {
     setLoading(true)
     try {
       const [categoriesData, budgetsData, currencyData, supportedData] = await Promise.all([
-        request('/categories'),
-        request(period ? `/budgets?period=${period}` : '/budgets'),
-        request('/accounts/display-currency'),
-        request('/accounts/supported-currencies')
+        request('/categories/list'),
+        request(period ? `/budgets/list?period=${period}` : '/budgets/list'),
+        request('/accounts/display-currency/get'),
+        request('/accounts/supported-currencies/list')
       ])
       setCategories(categoriesData.categories)
       setBudgets(budgetsData.budgets)
@@ -100,7 +100,7 @@ export default function BudgetsPage() {
       }
     }
     try {
-      await request('/budgets', {
+      await request('/budgets/add', {
         method: 'POST',
         body: JSON.stringify({
           categoryId: Number(categoryId),
@@ -121,7 +121,7 @@ export default function BudgetsPage() {
   // the inline "Add" button and the main form's submit, so a name typed in
   // the new-category box is saved even if "Add" was never clicked.
   async function addCategory(name) {
-    const data = await request('/categories', { method: 'POST', body: JSON.stringify({ name }) })
+    const data = await request('/categories/add', { method: 'POST', body: JSON.stringify({ name }) })
     setCategories((prev) => [...prev, data.category].sort((a, b) => a.name.localeCompare(b.name)))
     setForm((f) => ({ ...f, categoryId: String(data.category.id) }))
     setNewCategoryName('')
@@ -158,8 +158,8 @@ export default function BudgetsPage() {
     const validationError = validateBudgetForm(editForm)
     if (validationError) { setEditFormError(validationError); return }
     try {
-      await request(`/budgets/${editingBudget.id}`, {
-        method: 'PATCH',
+      await request(`/budgets/${editingBudget.id}/update`, {
+        method: 'POST',
         body: JSON.stringify({
           categoryId: Number(editForm.categoryId),
           period: editForm.period,
@@ -177,7 +177,7 @@ export default function BudgetsPage() {
   async function confirmDelete() {
     setActionError('')
     try {
-      await request(`/budgets/${deletingBudget.id}`, { method: 'DELETE' })
+      await request(`/budgets/${deletingBudget.id}/delete`, { method: 'POST' })
       setDeletingBudget(null)
       loadAll(cycle.period)
     } catch (err) {

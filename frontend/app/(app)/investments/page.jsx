@@ -277,7 +277,7 @@ export default function InvestmentsPage() {
         queryString = `startDate=${from}&endDate=${today}`
       }
       try {
-        const data = await request(`/investments/performance?${queryString}`)
+        const data = await request(`/investments/performance/get?${queryString}`)
         if (cancelled) return
         setPerformance(data)
         if (historyRange === 'Cycle') setCycleFirstDay(data.firstDay)
@@ -291,7 +291,7 @@ export default function InvestmentsPage() {
   useEffect(() => {
     async function loadCycleStart() {
       try {
-        setCycleFirstDay((await request('/investments/performance?periodOffset=0')).firstDay)
+        setCycleFirstDay((await request('/investments/performance/get?periodOffset=0')).firstDay)
       } catch {
         // Without it the Cycle range simply shows everything.
       }
@@ -321,7 +321,7 @@ export default function InvestmentsPage() {
   async function loadPortfolio() {
     setLoading(true)
     try {
-      const data = await request('/investments/portfolio')
+      const data = await request('/investments/portfolio/get')
       setPortfolio(data)
     } catch (err) {
       setLoadError(err.message || 'Failed to load portfolio')
@@ -332,7 +332,7 @@ export default function InvestmentsPage() {
 
   async function loadHistory(holdingId = historyHoldingId) {
     try {
-      const data = await request(`/investments/history${holdingId ? `?holdingId=${holdingId}` : ''}`)
+      const data = await request(`/investments/history/get${holdingId ? `?holdingId=${holdingId}` : ''}`)
       setHistory(data.history)
     } catch {
       // The trend chart is a bonus view — a failed fetch here shouldn't
@@ -342,7 +342,7 @@ export default function InvestmentsPage() {
 
   async function loadHoldingsHistory() {
     try {
-      const data = await request('/investments/holdings-history')
+      const data = await request('/investments/holdings-history/get')
       setHoldingsHistory(data)
     } catch {
       // Same reasoning as loadHistory — a bonus chart, not core functionality.
@@ -351,7 +351,7 @@ export default function InvestmentsPage() {
 
   async function loadTransactions() {
     try {
-      const data = await request('/investments/transactions')
+      const data = await request('/investments/transactions/list')
       setTransactions(data.transactions)
     } catch {
       // Same reasoning as loadHistory — a bonus view, not core functionality.
@@ -369,7 +369,7 @@ export default function InvestmentsPage() {
 
   async function loadCurrencies() {
     try {
-      const data = await request('/accounts/supported-currencies')
+      const data = await request('/accounts/supported-currencies/list')
       setCurrencies(data.currencies)
     } catch {
       // Fall back to a plain text field's default if this fails to load.
@@ -378,7 +378,7 @@ export default function InvestmentsPage() {
 
   async function loadAccounts() {
     try {
-      const data = await request('/accounts')
+      const data = await request('/accounts/list')
       setAccounts(data.accounts)
     } catch {
       // Linking to an account is optional — if this fails, the dropdown
@@ -450,7 +450,7 @@ export default function InvestmentsPage() {
   async function linkEditingHolding(listing) {
     setEditError('')
     try {
-      await request(`/investments/${editingHoldingId}/price-source`, { method: 'PUT', body: JSON.stringify({ source: listing.source, symbol: listing.symbol }) })
+      await request(`/investments/${editingHoldingId}/price-source/update`, { method: 'POST', body: JSON.stringify({ source: listing.source, symbol: listing.symbol }) })
       setEditSearching(false)
       await refreshEdit()
     } catch (err) {
@@ -461,7 +461,7 @@ export default function InvestmentsPage() {
   async function unlinkEditingHolding() {
     setEditError('')
     try {
-      await request(`/investments/${editingHoldingId}/price-source`, { method: 'DELETE' })
+      await request(`/investments/${editingHoldingId}/price-source/delete`, { method: 'POST' })
       await refreshEdit()
     } catch (err) {
       setEditError(err.message || "Couldn't switch to manual")
@@ -481,7 +481,7 @@ export default function InvestmentsPage() {
       return
     }
     try {
-      await request('/investments', {
+      await request('/investments/add', {
         method: 'POST',
         body: JSON.stringify({
           assetName: form.assetName,
@@ -547,7 +547,7 @@ export default function InvestmentsPage() {
       return
     }
     try {
-      await request(`/investments/${editingHoldingId}/name`, { method: 'PATCH', body: JSON.stringify({ assetName: editForm.name }) })
+      await request(`/investments/${editingHoldingId}/name/update`, { method: 'POST', body: JSON.stringify({ assetName: editForm.name }) })
       await refreshEdit()
     } catch (err) {
       setEditError(err.message || 'Failed to rename holding')
@@ -557,7 +557,7 @@ export default function InvestmentsPage() {
   async function handleSaveCategory() {
     setEditError('')
     try {
-      await request(`/investments/${editingHoldingId}/category`, { method: 'PATCH', body: JSON.stringify({ category: editForm.category.trim() || null }) })
+      await request(`/investments/${editingHoldingId}/category/update`, { method: 'POST', body: JSON.stringify({ category: editForm.category.trim() || null }) })
       await refreshEdit()
     } catch (err) {
       setEditError(err.message || 'Failed to update category')
@@ -571,7 +571,7 @@ export default function InvestmentsPage() {
       return
     }
     try {
-      await request(`/investments/${editingHoldingId}/price`, { method: 'PATCH', body: JSON.stringify({ currentPrice: Number(editForm.price) }) })
+      await request(`/investments/${editingHoldingId}/price/update`, { method: 'POST', body: JSON.stringify({ currentPrice: Number(editForm.price) }) })
       await refreshEdit()
     } catch (err) {
       setEditError(err.message || 'Failed to update price')

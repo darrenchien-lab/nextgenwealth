@@ -18,7 +18,7 @@ const localDay = (value) => {
 }
 
 const newAccount = async (as, name, balance) => (
-  (await as.post('/accounts').send({ name, type: 'bank', currency: 'IDR', balance })).body.account
+  (await as.post('/accounts/add').send({ name, type: 'bank', currency: 'IDR', balance })).body.account
 )
 
 test('backdating: a transfer can be dated earlier, a future date is refused, and the backdated one has no balance-after', async () => {
@@ -26,19 +26,19 @@ test('backdating: a transfer can be dated earlier, a future date is refused, and
   const from = await newAccount(as, 'From', 1000000)
   const to = await newAccount(as, 'To', 0)
 
-  const res = await as.post('/transfers').send({ fromAccountId: from.id, toAccountId: to.id, amount: 100000, occurredAt: daysAgo(4) })
+  const res = await as.post('/transfers/add').send({ fromAccountId: from.id, toAccountId: to.id, amount: 100000, occurredAt: daysAgo(4) })
   assert.equal(res.status, 201)
   assert.equal(localDay(res.body.transfer.occurred_at), daysAgo(4))
   assert.equal(res.body.transfer.from_balance_after, null)
 
-  const future = await as.post('/transfers').send({ fromAccountId: from.id, toAccountId: to.id, amount: 1, occurredAt: '2999-01-01' })
+  const future = await as.post('/transfers/add').send({ fromAccountId: from.id, toAccountId: to.id, amount: 1, occurredAt: '2999-01-01' })
   assert.equal(future.status, 400)
 })
 
 test('backdating: a bill can be paid on an earlier date, and the payment transaction carries that date', async () => {
   const { as } = await createTestUser()
   const account = await newAccount(as, 'Bank', 1000000)
-  const bill = (await as.post('/bills').send({ name: 'Internet', amount: 300000, dueDate: daysAgo(5), accountId: account.id })).body.bill
+  const bill = (await as.post('/bills/add').send({ name: 'Internet', amount: 300000, dueDate: daysAgo(5), accountId: account.id })).body.bill
 
   const res = await as.post(`/bills/${bill.id}/pay`).send({ paidOn: daysAgo(3) })
   assert.equal(res.status, 200)
@@ -51,17 +51,17 @@ test('backdating: a bill can be paid on an earlier date, and the payment transac
 test('backdating: a balance correction dated earlier keeps reconciliation and the statement consistent', async () => {
   const { as } = await createTestUser()
   const account = await newAccount(as, 'Bank', 1000000)
-  await as.post('/transactions').send({ accountId: account.id, type: 'expense', amount: 100000, occurredAt: daysAgo(2) })
+  await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 100000, occurredAt: daysAgo(2) })
 
   // A difference that really arose 5 days ago, recorded today.
-  const res = await as.patch(`/accounts/${account.id}/adjust`).send({ delta: -50000, date: daysAgo(5) })
+  const res = await as.post(`/accounts/${account.id}/adjust`).send({ delta: -50000, date: daysAgo(5) })
   assert.equal(res.status, 200)
   assert.equal(Number(res.body.account.balance), 850000)
 
   const reconcile = (await as.post('/accounts/reconcile')).body
   assert.equal(reconcile.mismatches.length, 0)
 
-  const statement = (await as.get(`/accounts/${account.id}/statement`)).body
+  const statement = (await as.post(`/accounts/${account.id}/statement/get`)).body
   assert.equal(statement.consistent, true)
   assert.deepEqual(statement.entries.map((e) => [e.source, localDay(e.occurredAt), e.balanceAfter]), [
     ['adjustment', daysAgo(5), 950000],
@@ -71,7 +71,7 @@ test('backdating: a balance correction dated earlier keeps reconciliation and th
 
 test('backdating: goal contributions and withdrawals keep the date they really happened', async () => {
   const { as } = await createTestUser()
-  const goal = (await as.post('/goals').send({ name: 'Trip', targetAmount: 1000000 })).body.goal
+  const goal = (await as.post('/goals/add').send({ name: 'Trip', targetAmount: 1000000 })).body.goal
   await as.post(`/goals/${goal.id}/contribute`).send({ amount: 200000, date: daysAgo(6) })
   await as.post(`/goals/${goal.id}/withdraw`).send({ amount: 50000, date: daysAgo(2) })
 
@@ -81,7 +81,7 @@ test('backdating: goal contributions and withdrawals keep the date they really h
 
 test('backdating: a backdated investment buy corrects the saved net worth and portfolio history from its date', async () => {
   const { user, as } = await createTestUser()
-  await as.put('/accounts/display-currency').send({ currency: 'IDR' })
+  await as.post('/accounts/display-currency/update').send({ currency: 'IDR' })
   const account = await newAccount(as, 'Broker cash', 5000000)
   for (let n = 5; n >= 1; n--) {
     await pool.query(`INSERT INTO net_worth_snapshots (user_id, snapshot_date, net_worth, display_currency) VALUES ($1, $2, 5000000, 'IDR')`, [user.id, daysAgo(n)])
@@ -89,7 +89,7 @@ test('backdating: a backdated investment buy corrects the saved net worth and po
   }
 
   // 100 units at 10,000 plus a 1,500 fee, paid from the account 3 days ago.
-  const holding = (await as.post('/investments').send({
+  const holding = (await as.post('/investments/add').send({
     assetName: 'BACK', assetType: 'stock', quantity: 100, currency: 'IDR', totalSpent: 1001500, price: 10000, purchasedAt: daysAgo(3), accountId: account.id
   })).body.holding
 

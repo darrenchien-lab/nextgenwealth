@@ -35,7 +35,7 @@ export default function CurrencyExposureCard({ wide = false }) {
 
   async function load(sinceOffset) {
     try {
-      setData(await request(`/reports/currency-exposure${sinceOffset !== undefined ? `?sinceOffset=${sinceOffset}` : ''}`))
+      setData(await request(`/reports/currency-exposure/get${sinceOffset !== undefined ? `?sinceOffset=${sinceOffset}` : ''}`))
       setError('')
     } catch (err) {
       setError(err.message || 'Failed to load currency exposure')

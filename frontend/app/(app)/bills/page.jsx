@@ -63,9 +63,9 @@ export default function BillsPage() {
     setLoading(true)
     try {
       const [accountsData, categoriesData, billsData] = await Promise.all([
-        request('/accounts'),
-        request('/categories'),
-        request(all ? '/bills' : '/bills/upcoming')
+        request('/accounts/list'),
+        request('/categories/list'),
+        request(all ? '/bills/list' : '/bills/upcoming/list')
       ])
       setAccounts(accountsData.accounts)
       setCategories(categoriesData.categories)
@@ -115,7 +115,7 @@ export default function BillsPage() {
     const validationMessage = validateBillForm(form)
     if (validationMessage) { setFormError(validationMessage); return }
     try {
-      await request('/bills', {
+      await request('/bills/add', {
         method: 'POST',
         body: JSON.stringify({
           name: form.name,
@@ -140,8 +140,8 @@ export default function BillsPage() {
     const validationMessage = validateBillForm(editForm)
     if (validationMessage) { setEditFormError(validationMessage); return }
     try {
-      await request(`/bills/${editingBill.id}`, {
-        method: 'PATCH',
+      await request(`/bills/${editingBill.id}/update`, {
+        method: 'POST',
         body: JSON.stringify({
           name: editForm.name,
           amount: Number(editForm.amount),
