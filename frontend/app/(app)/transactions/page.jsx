@@ -438,8 +438,19 @@ export default function TransactionsPage() {
     setSplitError('')
   }
 
+  // The first part holds whatever the other parts don't take, so typing a new
+  // amount lowers it without a second edit. Empty when they take it all.
+  function withRemainder(rows) {
+    const others = rows.slice(1).reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+    const left = Math.round((Number(splittingTxn.amount) - others) * 100) / 100
+    return [{ ...rows[0], amount: left > 0 ? String(left) : '' }, ...rows.slice(1)]
+  }
+
   function updateSplitRow(index, field, value) {
-    setSplitRows((rows) => rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)))
+    setSplitRows((rows) => {
+      const next = rows.map((r, i) => (i === index ? { ...r, [field]: value } : r))
+      return field === 'amount' && index > 0 ? withRemainder(next) : next
+    })
   }
 
   function addSplitRow() {
@@ -447,7 +458,7 @@ export default function TransactionsPage() {
   }
 
   function removeSplitRow(index) {
-    setSplitRows((rows) => rows.filter((_, i) => i !== index))
+    setSplitRows((rows) => withRemainder(rows.filter((_, i) => i !== index)))
   }
 
   const splitTotal = splitRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
