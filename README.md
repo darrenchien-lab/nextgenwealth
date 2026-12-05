@@ -215,3 +215,7 @@ npm test
 ```
 
 As a safety check, tests refuse to run unless the database name contains `test`, so your main database can never be wiped by accident.
+
+## License
+
+Copyright (c) 2026 darrenchien-lab. All rights reserved. See [LICENSE](LICENSE).

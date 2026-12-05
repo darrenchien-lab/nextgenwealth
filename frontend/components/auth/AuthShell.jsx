@@ -60,6 +60,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           <div className="mt-8">{children}</div>
 
           {footer && <div className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">{footer}</div>}
+          <p className="mt-10 text-center text-xs text-gray-400 dark:text-gray-500">© 2026 darrenchien-lab. All rights reserved.</p>
         </div>
       </main>
     </div>
