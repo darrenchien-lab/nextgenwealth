@@ -85,14 +85,14 @@ async function resetDemoUser() {
 
 async function run() {
   await currencyService.catchUpIfStale()
-  const usdRate = await currencyService.convertAmount(1, 'USD', 'IDR')
-  if (!usdRate.available) {
-    throw new Error('No USD→IDR exchange rate is cached. Connect to the internet and run this again.')
+  const eurRate = await currencyService.convertAmount(1, 'EUR', 'USD')
+  if (!eurRate.available) {
+    throw new Error('No EUR→USD exchange rate is cached. Connect to the internet and run this again.')
   }
-  const usdToIdr = (usd) => usd * usdRate.amount
+  const eurToUsd = (eur) => eur * eurRate.amount
 
   const userId = await resetDemoUser()
-  await accountsService.setDisplayCurrency(userId, 'IDR')
+  await accountsService.setDisplayCurrency(userId, 'USD')
   await accountsService.setCycleStartDay(userId, PAYDAY)
 
   // --- Categories -----------------------------------------------------
@@ -103,32 +103,32 @@ async function run() {
   cat.Subscriptions = (await categoriesService.createCategory(userId, { name: 'Subscriptions', parentCategoryId: cat['Bills & Utilities'] })).id
 
   // --- Accounts (opening balances as of the start of the history) -------
-  const openingBalances = { bca: 21_500_000, jenius: 34_000_000, gopay: 350_000, cash: 400_000, wise: 850 }
+  const openingBalances = { checking: 4_200, savings: 12_000, wallet: 250, cash: 150, wise: 850 }
   const acc = {
-    bca: await accountsService.createAccount(userId, { name: 'BCA Payroll', type: 'bank', currency: 'IDR', balance: openingBalances.bca }),
-    jenius: await accountsService.createAccount(userId, { name: 'Jenius Savings', type: 'bank', currency: 'IDR', balance: openingBalances.jenius }),
-    gopay: await accountsService.createAccount(userId, { name: 'GoPay', type: 'e_wallet', currency: 'IDR', balance: openingBalances.gopay }),
-    cash: await accountsService.createAccount(userId, { name: 'Cash Wallet', type: 'cash', currency: 'IDR', balance: openingBalances.cash }),
-    wise: await accountsService.createAccount(userId, { name: 'Wise USD', type: 'bank', currency: 'USD', balance: openingBalances.wise })
+    checking: await accountsService.createAccount(userId, { name: 'Main Checking', type: 'bank', currency: 'USD', balance: openingBalances.checking }),
+    savings: await accountsService.createAccount(userId, { name: 'High-Yield Savings', type: 'bank', currency: 'USD', balance: openingBalances.savings }),
+    wallet: await accountsService.createAccount(userId, { name: 'PayPal', type: 'e_wallet', currency: 'USD', balance: openingBalances.wallet }),
+    cash: await accountsService.createAccount(userId, { name: 'Cash Wallet', type: 'cash', currency: 'USD', balance: openingBalances.cash }),
+    wise: await accountsService.createAccount(userId, { name: 'Wise EUR', type: 'bank', currency: 'EUR', balance: openingBalances.wise })
   }
 
-  // Running IDR-equivalent balance per day, for the net worth history chart.
+  // Running USD-equivalent balance per day, for the net worth history chart.
   const cashDeltas = new Map()
-  const recordDelta = (d, idrDelta) => {
+  const recordDelta = (d, usdDelta) => {
     const key = dateKey(d)
-    cashDeltas.set(key, (cashDeltas.get(key) || 0) + idrDelta)
+    cashDeltas.set(key, (cashDeltas.get(key) || 0) + usdDelta)
   }
-  const toIdr = (accountKey, amount) => (accountKey === 'wise' ? usdToIdr(amount) : amount)
+  const toUsd = (accountKey, amount) => (accountKey === 'wise' ? eurToUsd(amount) : amount)
 
   const income = async (accountKey, d, hour, amount, categoryId, notes) => {
     await transactionsService.createTransaction(userId, { accountId: acc[accountKey].id, categoryId, type: 'income', amount, occurredAt: at(d, hour), notes })
-    recordDelta(d, toIdr(accountKey, amount))
+    recordDelta(d, toUsd(accountKey, amount))
   }
   const expense = async (accountKey, d, hour, amount, categoryId, notes) => {
     const created = await transactionsService.createTransaction(userId, {
       accountId: acc[accountKey].id, categoryId, type: 'expense', amount, occurredAt: at(d, hour, Math.floor(between(0, 59))), notes
     })
-    recordDelta(d, -toIdr(accountKey, amount))
+    recordDelta(d, -toUsd(accountKey, amount))
     return created
   }
   const transfer = async (fromKey, toKey, d, amount, notes, toAmount) => {
@@ -141,15 +141,15 @@ async function run() {
   const { start: currentCycleStart } = periods.getCurrentPeriodBounds(PAYDAY, today)
   const historyStart = new Date(currentCycleStart.getFullYear(), currentCycleStart.getMonth() - HISTORY_CYCLES, PAYDAY)
 
-  const meals = ['Lunch — nasi padang', 'Dinner with friends', 'Ramen', 'Lunch — warteg', 'Bakso', 'Sushi', 'Ayam geprek', 'Food delivery']
-  const shops = ['Uniqlo', 'Tokopedia order', 'Shopee order', 'IKEA', 'Running shoes', 'Books — Gramedia']
+  const meals = ['Lunch — salad bar', 'Dinner with friends', 'Ramen', 'Lunch — sandwich', 'Burrito', 'Sushi', 'Pizza night', 'Food delivery']
+  const shops = ['Uniqlo', 'Amazon order', 'Target', 'IKEA', 'Running shoes', 'Bookstore']
   const fun = ['Cinema', 'Concert ticket', 'Bowling', 'Steam game', 'Karaoke']
 
   for (let d = new Date(historyStart); d <= today; d = addDays(d, 1)) {
     const isCurrentPayday = dateKey(d) === dateKey(currentCycleStart)
 
     if (d.getDate() === PAYDAY) {
-      const salary = { accountId: acc.bca.id, categoryId: cat.Salary, type: 'income', amount: 18_500_000, occurredAt: at(d, 8), notes: 'Monthly salary' }
+      const salary = { accountId: acc.checking.id, categoryId: cat.Salary, type: 'income', amount: 5_200, occurredAt: at(d, 8), notes: 'Monthly salary' }
       if (isCurrentPayday) {
         // Only the latest salary is a live recurring rule — its next due
         // date is in the future, so the daily job won't backfill duplicates.
@@ -157,62 +157,63 @@ async function run() {
       } else {
         await transactionsService.createTransaction(userId, salary)
       }
-      recordDelta(d, 18_500_000)
-      await transfer('bca', 'jenius', addDays(d, 1) <= today ? addDays(d, 1) : d, 3_000_000, 'Monthly savings')
+      recordDelta(d, 5_200)
+      await transfer('checking', 'savings', addDays(d, 1) <= today ? addDays(d, 1) : d, 800, 'Monthly savings')
     }
 
     if (d.getDate() === 1) {
-      await expense('bca', d, 10, 4_000_000, cat['Bills & Utilities'], 'Apartment rent')
-      await expense('bca', d, 11, 385_000, cat['Bills & Utilities'], 'Internet — IndiHome')
-      await expense('bca', d, 11, 150_000, cat['Bills & Utilities'], 'Phone plan')
-      await expense('bca', d, 12, 186_000, cat.Subscriptions, 'Netflix')
-      await expense('bca', d, 12, 150_000, cat.Health, 'BPJS health insurance')
-      await transfer('bca', 'gopay', d, 1_500_000, 'GoPay top-up')
-      await transfer('bca', 'cash', d, 500_000, 'ATM withdrawal')
+      await expense('checking', d, 10, 1_500, cat['Bills & Utilities'], 'Apartment rent')
+      await expense('checking', d, 11, 60, cat['Bills & Utilities'], 'Home internet')
+      await expense('checking', d, 11, 45, cat['Bills & Utilities'], 'Phone plan')
+      await expense('checking', d, 12, 15.49, cat.Subscriptions, 'Netflix')
+      await expense('checking', d, 12, 180, cat.Health, 'Health insurance')
+      await transfer('checking', 'wallet', d, 300, 'PayPal top-up')
+      await transfer('checking', 'cash', d, 150, 'ATM withdrawal')
     }
-    if (d.getDate() === 3) await expense('bca', d, 15, roundTo(between(380_000, 520_000), 1_000), cat['Bills & Utilities'], 'Electricity — PLN')
-    if (d.getDate() === 15) await transfer('bca', 'gopay', d, 1_000_000, 'GoPay top-up')
+    if (d.getDate() === 3) await expense('checking', d, 15, roundTo(between(70, 110), 0.25), cat['Bills & Utilities'], 'Electricity bill')
+    if (d.getDate() === 15) await transfer('checking', 'wallet', d, 220, 'PayPal top-up')
 
     // Daily spending
-    await expense(chance(0.7) ? 'gopay' : 'cash', d, 12, roundTo(between(25_000, 75_000), 500), cat['Food & Drink'], pick(meals))
-    if (chance(0.45)) await expense('bca', d, 19, roundTo(between(40_000, 160_000), 500), cat['Food & Drink'], pick(meals))
-    if (chance(0.5)) await expense('gopay', d, 9, roundTo(between(28_000, 58_000), 500), cat.Coffee, pick(['Kopi Kenangan', 'Starbucks', 'Fore Coffee']))
+    await expense(chance(0.7) ? 'wallet' : 'cash', d, 12, roundTo(between(7, 18), 0.25), cat['Food & Drink'], pick(meals))
+    if (chance(0.45)) await expense('checking', d, 19, roundTo(between(12, 45), 0.25), cat['Food & Drink'], pick(meals))
+    if (chance(0.5)) await expense('wallet', d, 9, roundTo(between(3.5, 7), 0.25), cat.Coffee, pick(['Local coffee shop', 'Starbucks', 'Blue Bottle Coffee']))
     if (d.getDay() >= 1 && d.getDay() <= 5 && chance(0.8)) {
-      await expense('gopay', d, 8, roundTo(between(15_000, 45_000), 500), cat.Transport, pick(['GoRide to office', 'GoCar', 'MRT + TransJakarta']))
+      await expense('wallet', d, 8, roundTo(between(3, 14), 0.25), cat.Transport, pick(['Uber to office', 'Metro ticket', 'Bus fare']))
     }
-    if (d.getDay() === 6) await expense('bca', d, 10, roundTo(between(220_000, 420_000), 1_000), cat.Household, 'Weekly groceries')
-    if (chance(0.06)) await expense('bca', d, 16, roundTo(between(150_000, 850_000), 1_000), cat.Shopping, pick(shops))
-    if (d.getDay() === 5 && chance(0.4)) await expense('bca', d, 20, roundTo(between(75_000, 350_000), 1_000), cat.Entertainment, pick(fun))
-    if (chance(0.02)) await expense('bca', d, 14, roundTo(between(120_000, 450_000), 1_000), cat.Health, pick(['Pharmacy', 'Dental check-up', 'Clinic visit']))
-    if (d.getDate() === 20 && chance(0.5)) await expense('bca', d, 13, 1_100_000, cat.Shopping, 'Fuel + car wash')
+    if (d.getDay() === 6) await expense('checking', d, 10, roundTo(between(70, 120), 0.25), cat.Household, 'Weekly groceries')
+    if (chance(0.06)) await expense('checking', d, 16, roundTo(between(35, 220), 0.25), cat.Shopping, pick(shops))
+    if (d.getDay() === 5 && chance(0.4)) await expense('checking', d, 20, roundTo(between(20, 90), 0.25), cat.Entertainment, pick(fun))
+    if (chance(0.02)) await expense('checking', d, 14, roundTo(between(25, 110), 0.25), cat.Health, pick(['Pharmacy', 'Dental check-up', 'Clinic visit']))
+    if (d.getDate() === 20 && chance(0.5)) await expense('checking', d, 13, 70, cat.Shopping, 'Fuel + car wash')
 
     if (d.getDate() === 10 && chance(0.7)) {
-      const usd = roundTo(between(250, 600), 5)
-      await income('wise', d, 22, usd, cat.Freelance, 'Freelance web project')
+      const eur = roundTo(between(250, 600), 5)
+      await income('wise', d, 22, eur, cat.Freelance, 'Freelance web project')
     }
   }
 
   // A course purchase split across two categories, to show transaction splits.
-  const split = await expense('bca', addDays(historyStart, 40), 14, 1_250_000, cat.Education, 'Online course + book')
+  const split = await expense('checking', addDays(historyStart, 40), 14, 89, cat.Education, 'Online course + book')
   await transactionsService.splitTransaction(userId, split.id, [
-    { amount: 950_000, categoryId: cat.Education, notes: 'Udemy — Full-stack course' },
-    { amount: 300_000, categoryId: cat.Shopping, notes: 'Programming book' }
+    { amount: 65, categoryId: cat.Education, notes: 'Udemy — Full-stack course' },
+    { amount: 24, categoryId: cat.Shopping, notes: 'Programming book' }
   ])
 
-  // Moving some USD freelance income home.
-  await transfer('wise', 'bca', addDays(historyStart, 70), 400, 'Convert freelance USD', roundTo(usdToIdr(400) * 0.99, 1_000))
-  recordDelta(addDays(historyStart, 70), roundTo(usdToIdr(400) * 0.99, 1_000) - usdToIdr(400))
+  // Moving some EUR freelance income into the main account.
+  const converted = roundTo(eurToUsd(400) * 0.99, 0.25)
+  await transfer('wise', 'checking', addDays(historyStart, 70), 400, 'Convert freelance EUR', converted)
+  recordDelta(addDays(historyStart, 70), converted - eurToUsd(400))
 
   // --- Budgets (current and previous two cycles) -------------------------
   const budgetLimits = {
-    'Food & Drink': 3_500_000, Transport: 900_000, Shopping: 1_500_000,
-    Entertainment: 600_000, Household: 1_400_000, 'Bills & Utilities': 5_500_000
+    'Food & Drink': 900, Transport: 180, Shopping: 400,
+    Entertainment: 150, Household: 450, 'Bills & Utilities': 1_800
   }
   for (let back = 0; back < 3; back++) {
     const { start } = periods.getPeriodBoundsForOffset(PAYDAY, back, today)
     const period = periods.periodKeyForDate(PAYDAY, start)
     for (const [name, limitAmount] of Object.entries(budgetLimits)) {
-      await budgetsService.createBudget(userId, { categoryId: cat[name], period, limitAmount, currency: 'IDR' })
+      await budgetsService.createBudget(userId, { categoryId: cat[name], period, limitAmount, currency: 'USD' })
     }
   }
 
@@ -220,28 +221,28 @@ async function run() {
   const nextFirst = new Date(today.getFullYear(), today.getMonth() + 1, 1)
   const monthly = { frequency: 'monthly', interval: 1 }
   const bill = (name, amount, dueDate, categoryId, notes) => billsService.createBill(userId, {
-    name, amount, dueDate: dateKey(dueDate), recurrence: monthly, accountId: acc.bca.id, categoryId, notes
+    name, amount, dueDate: dateKey(dueDate), recurrence: monthly, accountId: acc.checking.id, categoryId, notes
   })
-  await bill('Apartment Rent', 4_000_000, nextFirst, cat['Bills & Utilities'], 'Transfer to landlord')
-  await bill('Internet — IndiHome', 385_000, nextFirst, cat['Bills & Utilities'])
-  await bill('Phone Plan', 150_000, nextFirst, cat['Bills & Utilities'])
-  await bill('Netflix', 186_000, nextFirst, cat.Subscriptions)
-  await bill('Car Insurance', 650_000, addDays(today, 5), cat['Bills & Utilities'], 'Quarterly premium')
-  await bill('Gym Membership', 350_000, addDays(today, -2), cat.Health)
+  await bill('Apartment Rent', 1_500, nextFirst, cat['Bills & Utilities'], 'Transfer to landlord')
+  await bill('Home Internet', 60, nextFirst, cat['Bills & Utilities'])
+  await bill('Phone Plan', 45, nextFirst, cat['Bills & Utilities'])
+  await bill('Netflix', 15.49, nextFirst, cat.Subscriptions)
+  await bill('Car Insurance', 140, addDays(today, 5), cat['Bills & Utilities'], 'Quarterly premium')
+  await bill('Gym Membership', 40, addDays(today, -2), cat.Health)
   await billsService.createBill(userId, {
-    name: 'Annual Domain Renewal', amount: 210_000, dueDate: dateKey(addDays(today, 12)), accountId: acc.bca.id, categoryId: cat.Subscriptions
+    name: 'Annual Domain Renewal', amount: 14, dueDate: dateKey(addDays(today, 12)), accountId: acc.checking.id, categoryId: cat.Subscriptions
   })
 
   // --- Investments -----------------------------------------------------------
   const monthsAgo = (m) => dateKey(new Date(today.getFullYear(), today.getMonth() - m, 12))
   const holdingsSpec = [
-    { assetName: 'BBCA', assetType: 'stock', quantity: 1500, currency: 'IDR', costBasis: 9_150, price: 9_875, category: 'Indonesian Equities', purchasedAt: monthsAgo(14) },
-    { assetName: 'BBRI', assetType: 'stock', quantity: 2500, currency: 'IDR', costBasis: 4_380, price: 4_210, category: 'Indonesian Equities', purchasedAt: monthsAgo(9) },
-    { assetName: 'TLKM', assetType: 'stock', quantity: 3000, currency: 'IDR', costBasis: 3_050, price: 3_270, category: 'Indonesian Equities', purchasedAt: monthsAgo(7) },
-    { assetName: 'Money Market Fund', assetType: 'mutual_fund', quantity: 8000, currency: 'IDR', costBasis: 1_812, price: 1_893, category: 'Money Market', purchasedAt: monthsAgo(11) },
-    { assetName: 'VOO', assetType: 'etf', quantity: 6, currency: 'USD', costBasis: 486, price: 548, category: 'US Equities', purchasedAt: monthsAgo(12) },
-    { assetName: 'Antam Gold', assetType: 'gold', quantity: 15, currency: 'IDR', costBasis: 1_390_000, price: 1_585_000, category: 'Gold', purchasedAt: monthsAgo(10) },
-    { assetName: 'BTC', assetType: 'crypto', quantity: 0.012, currency: 'USD', costBasis: 64_500, price: 71_800, category: 'Crypto', purchasedAt: monthsAgo(8) }
+    { assetName: 'AAPL', assetType: 'stock', quantity: 24, currency: 'USD', costBasis: 188, price: 229, category: 'US Stocks', purchasedAt: monthsAgo(14) },
+    { assetName: 'MSFT', assetType: 'stock', quantity: 10, currency: 'USD', costBasis: 428, price: 411, category: 'US Stocks', purchasedAt: monthsAgo(9) },
+    { assetName: 'KO', assetType: 'stock', quantity: 40, currency: 'USD', costBasis: 61, price: 66, category: 'US Stocks', purchasedAt: monthsAgo(7) },
+    { assetName: 'Money Market Fund', assetType: 'mutual_fund', quantity: 3000, currency: 'USD', costBasis: 1, price: 1.04, category: 'Money Market', purchasedAt: monthsAgo(11) },
+    { assetName: 'VOO', assetType: 'etf', quantity: 8, currency: 'USD', costBasis: 486, price: 548, category: 'Index ETF', purchasedAt: monthsAgo(12) },
+    { assetName: 'Gold (grams)', assetType: 'gold', quantity: 30, currency: 'USD', costBasis: 95, price: 128, category: 'Gold', purchasedAt: monthsAgo(10) },
+    { assetName: 'BTC', assetType: 'crypto', quantity: 0.05, currency: 'USD', costBasis: 64_500, price: 71_800, category: 'Crypto', purchasedAt: monthsAgo(8) }
   ]
   const holdings = []
   for (const spec of WITH_INVESTMENTS ? holdingsSpec : []) {
@@ -251,10 +252,10 @@ async function run() {
     holdings.push({ ...spec, id: holding.id })
   }
   // A partial sale, so the investment activity log shows a realized gain.
-  const bbca = holdings.find((h) => h.assetName === 'BBCA')
-  if (bbca) {
-    await investmentsService.removeHolding(userId, bbca.id, 300)
-    bbca.quantity -= 300
+  const sold = holdings.find((h) => h.assetName === 'AAPL')
+  if (sold) {
+    await investmentsService.removeHolding(userId, sold.id, 4)
+    sold.quantity -= 4
   }
 
   // The activity log is stamped with the time of the call; move each entry
@@ -268,15 +269,15 @@ async function run() {
   if (WITH_INVESTMENTS) {
   await query(
     `UPDATE investment_transactions SET occurred_at = $1 WHERE holding_id = $2 AND type = 'sell'`,
-    [at(addDays(today, -18), 14, 5), bbca.id]
+    [at(addDays(today, -18), 14, 5), sold.id]
   )
 
   if (WITH_TARGETS) await investmentsService.setAllocationTargets(userId, [
-    { assetName: 'Indonesian Equities', targetPercentage: 25 },
-    { assetName: 'US Equities', targetPercentage: 15 },
+    { assetName: 'US Stocks', targetPercentage: 20 },
+    { assetName: 'Index ETF', targetPercentage: 15 },
     { assetName: 'Money Market', targetPercentage: 10 },
     { assetName: 'Gold', targetPercentage: 15 },
-    { assetName: 'Crypto', targetPercentage: 5 },
+    { assetName: 'Crypto', targetPercentage: 10 },
     { assetName: 'Bank', targetPercentage: 30 }
   ], 10)
   }
@@ -291,34 +292,33 @@ async function run() {
     return (h.costBasis + (h.price - h.costBasis) * progress) * (1 + wobble)
   }
 
-  let cashBalance = openingBalances.bca + openingBalances.jenius + openingBalances.gopay + openingBalances.cash + usdToIdr(openingBalances.wise)
+  let cashBalance = openingBalances.checking + openingBalances.savings + openingBalances.wallet + openingBalances.cash + eurToUsd(openingBalances.wise)
   for (let d = new Date(historyStart); d < today; d = addDays(d, 1)) {
     cashBalance += cashDeltas.get(dateKey(d)) || 0
     let totalValue = 0
     let totalCost = 0
     for (const h of holdings) {
       if (new Date(h.purchasedAt) > d) continue
-      const fx = h.currency === 'USD' ? usdRate.amount : 1
-      const value = Math.round(h.quantity * priceOn(h, d) * fx * 100) / 100
-      const cost = Math.round(h.quantity * h.costBasis * fx * 100) / 100
+      const value = Math.round(h.quantity * priceOn(h, d) * 100) / 100
+      const cost = Math.round(h.quantity * h.costBasis * 100) / 100
       totalValue += value
       totalCost += cost
       await query(
         `INSERT INTO investment_holding_snapshots (user_id, holding_id, snapshot_date, asset_name, value, cost_basis, display_currency)
-         VALUES ($1, $2, $3, $4, $5, $6, 'IDR')`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'USD')`,
         [userId, h.id, dateKey(d), h.assetName, value, cost]
       )
     }
     if (WITH_INVESTMENTS) {
       await query(
         `INSERT INTO investment_snapshots (user_id, snapshot_date, total_value, total_cost_basis, display_currency)
-         VALUES ($1, $2, $3, $4, 'IDR')`,
+         VALUES ($1, $2, $3, $4, 'USD')`,
         [userId, dateKey(d), Math.round(totalValue * 100) / 100, Math.round(totalCost * 100) / 100]
       )
     }
     await query(
       `INSERT INTO net_worth_snapshots (user_id, snapshot_date, net_worth, display_currency)
-       VALUES ($1, $2, $3, 'IDR')`,
+       VALUES ($1, $2, $3, 'USD')`,
       [userId, dateKey(d), Math.round((cashBalance + totalValue) * 100) / 100]
     )
   }
@@ -340,28 +340,28 @@ async function run() {
   }
   await goalsService.createGoal(userId, {
     name: 'Emergency Fund',
-    targetAmount: 90_000_000,
-    sources: [{ type: 'account', id: acc.jenius.id }, ...holdingSource('Money Market Fund')]
+    targetAmount: 25_000,
+    sources: [{ type: 'account', id: acc.savings.id }, ...holdingSource('Money Market Fund')]
   })
   await goalsService.createGoal(userId, {
     name: 'Trip to Japan',
-    targetAmount: 60_000_000,
-    currency: 'IDR',
+    targetAmount: 4_000,
+    currency: 'USD',
     targetDate: dateKey(new Date(today.getFullYear() + 1, 3, 1)),
     sources: [{ type: 'account', id: acc.wise.id }]
   })
   await goalsService.createGoal(userId, {
     name: 'House Down Payment',
-    targetAmount: 250_000_000,
+    targetAmount: 60_000,
     targetDate: dateKey(new Date(today.getFullYear() + 3, 0, 1)),
-    sources: [...holdingSource('Antam Gold'), ...holdingSource('VOO'), { type: 'account', id: acc.bca.id, amount: 10_000_000 }]
+    sources: [...holdingSource('Gold (grams)'), ...holdingSource('VOO'), { type: 'account', id: acc.checking.id, amount: 2_000 }]
   })
   const laptop = await goalsService.createGoal(userId, {
     name: 'New Laptop',
-    targetAmount: 22_000_000,
+    targetAmount: 2_000,
     targetDate: dateKey(new Date(today.getFullYear(), today.getMonth() + 3, 1))
   })
-  for (const [daysAgo, amount] of [[80, 6_000_000], [50, 3_000_000], [20, 2_500_000]]) {
+  for (const [daysAgo, amount] of [[80, 600], [50, 300], [20, 250]]) {
     await goalsService.contribute(userId, laptop.id, amount, dateKey(addDays(today, -daysAgo)))
   }
 
@@ -369,7 +369,7 @@ async function run() {
   console.log('Demo data ready.')
   console.log(`  Login:     ${DEMO_EMAIL}`)
   console.log(`  Password:  ${DEMO_PASSWORD}`)
-  console.log(`  Net worth: IDR ${Math.round(netWorth).toLocaleString('en-US')}`)
+  console.log(`  Net worth: USD ${Math.round(netWorth).toLocaleString('en-US')}`)
 }
 
 run()

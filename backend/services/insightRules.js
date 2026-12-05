@@ -22,7 +22,7 @@ const SQL = {
 
 const money = (amount, currency) => {
   try {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'IDR',
       maximumFractionDigits: currency === 'IDR' || !currency ? 0 : 2

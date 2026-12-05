@@ -25,7 +25,7 @@ const seedOwner = async (as) => {
   const category = (await as.post('/categories/add').send({ name: 'Private category' })).body.category
   const txn = (await as.post('/transactions/add').send({ accountId: account.id, type: 'expense', amount: 10000, categoryId: category.id })).body.transaction
   const transfer = (await as.post('/transfers/add').send({ fromAccountId: account.id, toAccountId: second.id, amount: 5000 })).body.transfer
-  const budget = (await as.post('/budgets/add').send({ categoryId: category.id, period: '2026-11', limitAmount: 100000, currency: 'IDR' })).body.budget
+  const budget = (await as.post('/budgets/add').send({ categoryId: category.id, period: today().slice(0, 7), limitAmount: 100000, currency: 'IDR' })).body.budget
   const bill = (await as.post('/bills/add').send({ name: 'Rent', amount: 20000, dueDate: inDays(5), accountId: account.id })).body.bill
   const goal = (await as.post('/goals/add').send({ name: 'Trip', targetAmount: 1000000 })).body.goal
   const holding = (await as.post('/investments/add').send({ assetName: 'SECRET', assetType: 'stock', quantity: 10, currency: 'IDR', totalSpent: 100000, price: 10000 })).body.holding

@@ -74,7 +74,7 @@ const setUpFonts = (doc) => {
 const money = (amount, currency) => {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return '-'
   try {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,
       maximumFractionDigits: currency === 'IDR' ? 0 : 2
@@ -85,7 +85,7 @@ const money = (amount, currency) => {
 }
 const signedMoney = (amount, currency) => `${amount >= 0 ? '+' : '-'}${money(Math.abs(amount), currency)}`
 const pct = (value, { signed = false } = {}) => (value === null || value === undefined ? '-' : `${signed && value > 0 ? '+' : ''}${value}%`)
-const quantity = (q) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(Number(q))
+const quantity = (q) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(Number(q))
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const day = (value) => {
   const d = new Date(value)

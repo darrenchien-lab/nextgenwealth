@@ -25,7 +25,7 @@ const countLabel = (items) => {
 
 // Significant digits, not decimal places, so a tiny rate (1 IDR = 0,0000553 USD)
 // is not rounded away to 0 and two close rates (0,03051 and 0,03038) still differ.
-const formatRate = (rate) => new Intl.NumberFormat('id-ID', { maximumSignificantDigits: rate < 1 ? 4 : 6 }).format(rate)
+const formatRate = (rate) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: rate < 1 ? 4 : 6 }).format(rate)
 
 // How much of what you own sits in each currency, and how much exchange-rate
 // moves alone have changed its worth since a budget cycle began.

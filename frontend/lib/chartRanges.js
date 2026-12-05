@@ -90,12 +90,12 @@ export function applyChartRange(history, rangeLabel) {
   return aggregated.length > 1 ? aggregated : windowed
 }
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 // Full 'YYYY-MM-DD' tick labels are wide enough that Recharts' built-in
 // overlap-avoidance (the default `interval` behavior) silently drops
 // whichever ones it estimates would collide — which looked like random
-// dates going missing from the axis. Shortening the label to 'D/M' (or
+// dates going missing from the axis. Shortening the label to 'D Mon' (or
 // 'Mon 'YY' for monthly-aggregated points, which are 'YYYY-MM') lets every
 // tick fit, paired with an explicit `ticks` list (every real data point) so
 // Recharts never decides on its own which ones to skip.
@@ -105,7 +105,7 @@ export function formatAxisDate(value) {
     return `${MONTH_NAMES[Number(month) - 1]} '${year.slice(2)}`
   }
   const [, month, day] = value.split('-')
-  return `${Number(day)}/${Number(month)}`
+  return `${Number(day)} ${MONTH_NAMES[Number(month) - 1]}`
 }
 
 // Line charts plot on a real time axis: each point sits at its date, so a
@@ -141,7 +141,7 @@ export function timeAxisTicks(rows, max = 10) {
 }
 
 // Formats a tick or tooltip timestamp the same way the date string itself
-// would be (day/month for daily points, "Okt '26" for monthly ones).
+// would be ("5 Oct" for daily points, "Oct '26" for monthly ones).
 export function timeAxisFormatter(rows) {
   const byTime = new Map(rows.map((row) => [row.ts, row.date]))
   return (ts) => {
