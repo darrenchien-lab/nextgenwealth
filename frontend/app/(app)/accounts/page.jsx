@@ -225,6 +225,12 @@ export default function AccountsPage() {
     setTransferError('')
     const validationMessage = validateTransferForm(transferForm)
     if (validationMessage) { setTransferError(validationMessage); return }
+    const currencyOf = (id) => accounts.find((a) => a.id === Number(id))?.currency
+    const sameCurrency = currencyOf(transferForm.fromAccountId) === currencyOf(transferForm.toAccountId)
+    if (sameCurrency && Number(transferForm.toAmount) > Number(transferForm.amount)) {
+      setTransferError('The received amount can’t be more than the amount sent in the same currency.')
+      return
+    }
     try {
       await request('/transfers/add', {
         method: 'POST',
@@ -570,6 +576,10 @@ export default function AccountsPage() {
         const fromAcc = accounts.find((a) => a.id === Number(transferForm.fromAccountId))
         const toAcc = accounts.find((a) => a.id === Number(transferForm.toAccountId))
         const crossCurrency = fromAcc && toAcc && fromAcc.currency !== toAcc.currency
+        // In one currency, a gap between sent and received is what the transfer cost.
+        const lost = fromAcc && toAcc && !crossCurrency && Number(transferForm.toAmount) > 0
+          ? Math.round((Number(transferForm.amount) - Number(transferForm.toAmount)) * 100) / 100
+          : 0
         const closeTransferForm = () => { setShowTransferForm(false); setTransferError('') }
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={closeTransferForm}>
@@ -602,7 +612,7 @@ export default function AccountsPage() {
                 <input
                   type="number"
                   step="0.01"
-                  placeholder={fromAcc ? `Amount (${fromAcc.currency})` : 'Amount'}
+                  placeholder={fromAcc ? `Amount sent (${fromAcc.currency})` : 'Amount sent'}
                   required
                   value={transferForm.amount}
                   onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })}
@@ -623,7 +633,7 @@ export default function AccountsPage() {
                   className="rounded-lg border border-gray-300 bg-white text-gray-900 transition-colors duration-150 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:border-gray-500 px-3 py-2 text-sm"
                 />
 
-                {crossCurrency && (
+                {fromAcc && toAcc && (
                   <div className="col-span-full">
                     <input
                       type="number"
@@ -634,8 +644,11 @@ export default function AccountsPage() {
                       className="w-full rounded-lg border border-gray-300 bg-white text-gray-900 transition-colors duration-150 hover:border-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:border-gray-500 px-3 py-2 text-sm"
                     />
                     <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                      Leave blank to auto-convert using today&apos;s exchange rate, or enter the exact amount you actually received (e.g. from your bank/money changer&apos;s own rate).
+                      {crossCurrency
+                        ? 'Leave blank to auto-convert using today’s exchange rate, or enter the exact amount you actually received (e.g. from your bank/money changer’s own rate).'
+                        : 'Leave blank if the full amount arrived. If there was a fee, enter what left the first account above and what arrived here.'}
                     </p>
+                    {lost > 0 && <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">Fee or difference: {formatCurrency(lost, fromAcc.currency)}</p>}
                   </div>
                 )}
 

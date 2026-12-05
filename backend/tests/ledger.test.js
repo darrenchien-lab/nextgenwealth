@@ -62,3 +62,17 @@ test('ledger: balances stay equal to the recorded movements after every kind of 
     assert.equal(statement.consistent, true, `statement of ${account.name} does not walk back to its opening balance`)
   }
 })
+
+test('ledger: a same-currency transfer with a fee takes the sent amount and adds only what arrived, and reversing restores both', async () => {
+  const { as } = await createTestUser()
+  const from = (await as.post('/accounts/add').send({ name: 'From', type: 'bank', currency: 'IDR', balance: 500000 })).body.account
+  const to = (await as.post('/accounts/add').send({ name: 'To', type: 'bank', currency: 'IDR', balance: 0 })).body.account
+  const balances = async () => {
+    const list = (await as.post('/accounts/list')).body.accounts
+    return [from.id, to.id].map((id) => Number(list.find((a) => a.id === id).balance))
+  }
+  const transfer = (await as.post('/transfers/add').send({ fromAccountId: from.id, toAccountId: to.id, amount: 100000, toAmount: 97500 })).body.transfer
+  assert.deepEqual(await balances(), [400000, 97500])
+  await as.post(`/transfers/${transfer.id}/reverse`)
+  assert.deepEqual(await balances(), [500000, 0])
+})

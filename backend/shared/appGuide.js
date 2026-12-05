@@ -26,7 +26,7 @@ BUDGET CYCLES
 
 ACCOUNTS (menu: Accounts)
 - An account is anywhere money sits: bank, e-wallet, cash or credit card. Add one with "New Account" (name, type, currency, starting balance). Accounts can be in different currencies.
-- "New Transfer" moves money between two of the person's accounts. A transfer is not income or expense. A transfer can be undone from the transfers list if it was a mistake.
+- "New Transfer" moves money between two of the person's accounts. A transfer is not income or expense. If a fee was charged, enter the amount that left the first account and the amount that arrived ("Received amount"); the difference lowers net worth but is not listed as an expense. A transfer can be undone from the transfers list if it was a mistake.
 - Opening an account shows its statement: every movement with a running balance, filterable by date range.
 - An account's balance can be corrected by editing its balance, with a date. Accounts that are no longer used can be archived instead of deleted, and restored later. Archived accounts are left out of totals.
 
