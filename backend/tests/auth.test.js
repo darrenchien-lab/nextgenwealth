@@ -149,6 +149,57 @@ test('account: signing out everywhere ends every session', async () => {
   assert.equal((await request(app).post('/auth/me/get').set(bearer(again.body.token))).status, 200, 'a new login works')
 })
 
+test('reset password: signs out sessions that were open before the reset', async () => {
+  const { user, token } = await signedInUser()
+  const rawToken = crypto.randomBytes(16).toString('hex')
+  await pool.query(
+    'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+    [user.id, crypto.createHash('sha256').update(rawToken).digest('hex'), new Date(Date.now() + 60 * 60 * 1000)]
+  )
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 200, 'signed in before the reset')
+
+  const reset = await request(app).post('/auth/reset-password').send({ token: rawToken, newPassword: 'ResetPass456' })
+  assert.equal(reset.status, 200)
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 401, 'the old session ended')
+
+  await new Promise((resolve) => setTimeout(resolve, 1100)) // tokens are stamped in whole seconds
+  const again = await request(app).post('/auth/login').send({ email: user.email, password: 'ResetPass456' })
+  assert.equal((await request(app).post('/auth/me/get').set(bearer(again.body.token))).status, 200, 'logging in with the new password works')
+})
+
+test('demo mode: the shared demo account cannot change its password, sign everyone out or be deleted', async () => {
+  const demoEmail = 'demo@example.com'
+  await pool.query('DELETE FROM users WHERE email = $1', [demoEmail])
+  const hash = await bcrypt.hash(TEST_PASSWORD, 4)
+  await pool.query('INSERT INTO users (email, password_hash, email_verified_at) VALUES ($1, $2, NOW())', [demoEmail, hash])
+  const previous = process.env.DEMO_MODE
+  try {
+    const token = (await request(app).post('/auth/login').send({ email: demoEmail, password: TEST_PASSWORD })).body.token
+    const locked = [
+      ['/auth/change-password', { currentPassword: TEST_PASSWORD, newPassword: 'AnotherPass789' }],
+      ['/auth/logout-all', {}],
+      ['/auth/account/delete', { password: TEST_PASSWORD }]
+    ]
+
+    process.env.DEMO_MODE = '1'
+    for (const [path, body] of locked) {
+      const res = await request(app).post(path).set(bearer(token)).send(body)
+      assert.equal(res.status, 403, `${path} answered ${res.status}`)
+      assert.equal(res.body.code, 'DEMO_ACCOUNT_LOCKED')
+    }
+    assert.equal((await request(app).post('/auth/me/get').set(bearer(token))).status, 200, 'still signed in, nothing changed')
+    assert.equal((await request(app).post('/auth/login').send({ email: demoEmail, password: TEST_PASSWORD })).status, 200, 'same password')
+
+    // Without the switch (a local install) the account behaves like any other.
+    delete process.env.DEMO_MODE
+    assert.equal((await request(app).post('/auth/change-password').set(bearer(token)).send({ currentPassword: TEST_PASSWORD, newPassword: 'AnotherPass789' })).status, 200)
+  } finally {
+    if (previous === undefined) delete process.env.DEMO_MODE
+    else process.env.DEMO_MODE = previous
+    await pool.query('DELETE FROM users WHERE email = $1', [demoEmail])
+  }
+})
+
 test('account: deleting the account needs the password and removes the user and their data', async () => {
   const { user, token } = await signedInUser()
   await request(app).post('/accounts/add').set(bearer(token)).send({ name: 'Doomed', type: 'cash', currency: 'IDR', balance: 100 })

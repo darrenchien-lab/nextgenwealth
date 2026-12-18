@@ -168,9 +168,21 @@ const assertOwnPassword = async (userId, password) => {
   failedLogins.delete(key)
 }
 
+// On the public demo (DEMO_MODE=1 on the server) everyone shares the demo
+// account, so its password, its sessions and the account itself are locked.
+const SHARED_DEMO_EMAIL = 'demo@example.com'
+const assertNotSharedDemo = async (userId) => {
+  if (process.env.DEMO_MODE !== '1') return
+  const user = (await query(SQL.getUserById, [userId])).rows[0]
+  if (user?.email === SHARED_DEMO_EMAIL) {
+    throw new AppError(403, 'DEMO_ACCOUNT_LOCKED', 'This is the shared demo account, so this is turned off.')
+  }
+}
+
 // Changes the password, ends every other session, and returns a fresh token
 // (as long-lived as the current one) so this device stays signed in.
 const changePassword = async (userId, { currentPassword, newPassword } = {}, { tokenLifetimeSeconds } = {}) => {
+  await assertNotSharedDemo(userId)
   if (typeof newPassword !== 'string' || newPassword.length < 8) throw badRequest('The new password must be at least 8 characters')
   await assertOwnPassword(userId, currentPassword)
   if (newPassword === currentPassword) throw badRequest('Choose a password different from your current one')
@@ -182,11 +194,13 @@ const changePassword = async (userId, { currentPassword, newPassword } = {}, { t
 
 // Ends every session on every device, this one included.
 const logoutEverywhere = async (userId) => {
+  await assertNotSharedDemo(userId)
   await query(SQL.setSessionCutoff, [userId, 1])
 }
 
 // Deletes the account and, through the foreign keys, everything in it.
 const deleteAccount = async (userId, { password } = {}) => {
+  await assertNotSharedDemo(userId)
   await assertOwnPassword(userId, password)
   await query(SQL.deleteUser, [userId])
 }
@@ -233,6 +247,9 @@ const resetPassword = async ({ token, newPassword }) => {
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS)
   await query(SQL.updatePasswordHash, [passwordHash, record.user_id])
   await query(SQL.markPasswordResetTokenUsed, [record.id])
+  // Whoever was signed in before the reset (maybe the person who lost the
+  // password) is signed out everywhere; the owner logs in again with the new one.
+  await query(SQL.setSessionCutoff, [record.user_id, 1])
 }
 
 const pruneExpiredPasswordResetTokens = async () => {
