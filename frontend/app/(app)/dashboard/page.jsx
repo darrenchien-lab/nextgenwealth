@@ -26,7 +26,7 @@ import PageSkeleton from '@/components/PageSkeleton'
 
 // One value per budget cycle (oldest first) for a card's little trend line.
 const cycleSeries = (trends, pick) => (trends && trends.length > 1 ? trends.map(pick) : undefined)
-const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card', investments: 'Investments' }
+const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card', broker: 'Broker', crypto_exchange: 'Crypto Exchange', investments: 'Investments' }
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null)

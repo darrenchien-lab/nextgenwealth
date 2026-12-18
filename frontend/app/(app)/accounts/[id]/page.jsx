@@ -10,7 +10,7 @@ import CardHeader from '@/components/CardHeader'
 import SummaryCard from '@/components/SummaryCard'
 import PageSkeleton from '@/components/PageSkeleton'
 
-const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card' }
+const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card', broker: 'Broker', crypto_exchange: 'Crypto Exchange' }
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 // The latest end allowed for a range starting on `from`: one calendar month on.

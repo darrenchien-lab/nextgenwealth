@@ -76,3 +76,11 @@ test('ledger: a same-currency transfer with a fee takes the sent amount and adds
   await as.post(`/transfers/${transfer.id}/reverse`)
   assert.deepEqual(await balances(), [500000, 0])
 })
+
+test('accounts: broker and crypto exchange accounts can be created, other types are refused', async () => {
+  const { as } = await createTestUser()
+  ok(await as.post('/accounts/add').send({ name: 'Broker', type: 'broker', currency: 'USD', balance: 0 }), 'broker')
+  ok(await as.post('/accounts/add').send({ name: 'Exchange', type: 'crypto_exchange', currency: 'USD', balance: 0 }), 'crypto exchange')
+  const bad = await as.post('/accounts/add').send({ name: 'Nope', type: 'exchange crypto', currency: 'USD', balance: 0 })
+  assert.equal(bad.status, 400)
+})

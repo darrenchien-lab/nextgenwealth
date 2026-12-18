@@ -11,13 +11,13 @@ import PageSkeleton from '@/components/PageSkeleton'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import SummaryCard from '@/components/SummaryCard'
 import {
-  Plus, Wallet, Landmark, Smartphone, Banknote, CreditCard,
+  Plus, Wallet, Landmark, Smartphone, Banknote, CreditCard, ChartCandlestick, Bitcoin,
   Archive, ArchiveRestore, Trash2, ArrowLeftRight, Undo2, X
 } from 'lucide-react'
 
-const ACCOUNT_TYPES = ['bank', 'e_wallet', 'cash', 'credit_card']
-const ACCOUNT_TYPE_ICONS = { bank: Landmark, e_wallet: Smartphone, cash: Banknote, credit_card: CreditCard }
-const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card' }
+const ACCOUNT_TYPES = ['bank', 'e_wallet', 'cash', 'credit_card', 'broker', 'crypto_exchange']
+const ACCOUNT_TYPE_ICONS = { bank: Landmark, e_wallet: Smartphone, cash: Banknote, credit_card: CreditCard, broker: ChartCandlestick, crypto_exchange: Bitcoin }
+const ACCOUNT_TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-Wallet', cash: 'Cash', credit_card: 'Credit Card', broker: 'Broker', crypto_exchange: 'Crypto Exchange' }
 
 // Plain-language stand-ins for the backend's literal validation wording,
 // caught here before the request goes out (same reasoning as Transactions).

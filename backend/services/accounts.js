@@ -7,7 +7,7 @@ const currencyService = require('./currency')
 const { resolveEntryTime } = require('../shared/entryDate')
 const { shiftNetWorthHistory } = require('./netWorthHistory')
 
-const ACCOUNT_TYPES = ['bank', 'e_wallet', 'cash', 'credit_card']
+const ACCOUNT_TYPES = ['bank', 'e_wallet', 'cash', 'credit_card', 'broker', 'crypto_exchange']
 
 const SQL = {
   createAccount: loadSql('accounts/createAccount'),

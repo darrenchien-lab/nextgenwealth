@@ -91,7 +91,7 @@ const day = (value) => {
   const d = new Date(value)
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
-const TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-wallet', cash: 'Cash', credit_card: 'Credit card' }
+const TYPE_LABELS = { bank: 'Bank', e_wallet: 'E-wallet', cash: 'Cash', credit_card: 'Credit card', broker: 'Broker', crypto_exchange: 'Crypto exchange' }
 
 // --- Drawing helpers ----------------------------------------------------
 
