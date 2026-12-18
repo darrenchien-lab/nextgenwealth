@@ -12,6 +12,10 @@ Built with **Next.js**, **Express**, **PostgreSQL** and **Ollama**.
 |---|---|
 | ![Investments](docs/screenshots/investments.jpg) | ![Reports](docs/screenshots/reports.jpg) |
 
+**Quick add:** type a sentence, and a local AI model turns it into a draft to check before anything is saved.
+
+![Quick add](docs/screenshots/quick-add.jpg)
+
 > Screenshots use the fictional demo account. See [Demo data](#demo-data).
 
 ## Tech Stack
