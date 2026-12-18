@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Mail, Loader2, AlertCircle, Clock, MailWarning } from 'lucide-react'
 import { request, setToken, getToken } from '@/lib/apiClient'
+import { DEMO_MODE, DEMO_ACCOUNT } from '@/lib/demoMode'
 import AuthShell from '@/components/auth/AuthShell'
 import TextField from '@/components/auth/TextField'
 import PasswordField from '@/components/auth/PasswordField'
@@ -81,15 +82,31 @@ export default function LoginPage() {
     <AuthShell
       title="Welcome back"
       subtitle="Log in to see where your money stands."
-      footer={
+      footer={DEMO_MODE ? null : (
         <>
           New to NextGen Wealth?{' '}
           <Link href="/register" className="font-medium text-emerald-600 hover:underline dark:text-emerald-400">
             Create an account
           </Link>
         </>
-      }
+      )}
     >
+      {DEMO_MODE && (
+        <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-900/20 dark:text-emerald-200">
+          <p className="font-medium">This is a demo with fictional data.</p>
+          <p className="mt-1">Email: <span className="font-mono">{DEMO_ACCOUNT.email}</span></p>
+          <p>Password: <span className="font-mono">{DEMO_ACCOUNT.password}</span></p>
+          <button
+            type="button"
+            onClick={() => { setEmail(DEMO_ACCOUNT.email); setPassword(DEMO_ACCOUNT.password) }}
+            className="mt-2 font-medium underline"
+          >
+            Fill in the demo account
+          </button>
+          <p className="mt-2 text-xs opacity-80">Sign-up is closed in the demo, and the AI features only run on a local install.</p>
+        </div>
+      )}
+
       {notice && (
         <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-900/20 dark:text-blue-300">
           <Clock className="mt-0.5 h-4 w-4 shrink-0" /> {notice}
@@ -112,11 +129,11 @@ export default function LoginPage() {
         <PasswordField
           id="password"
           label="Password"
-          labelAction={
+          labelAction={DEMO_MODE ? null : (
             <Link href="/forgot-password" className="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400">
               Forgot password?
             </Link>
-          }
+          )}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"

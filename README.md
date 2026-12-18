@@ -4,6 +4,15 @@ A full-stack personal finance manager for tracking accounts, spending, budgets, 
 
 Built with **Next.js**, **Express**, **PostgreSQL** and **Ollama**.
 
+## Live Demo
+
+Try it at **https://nextgenwealth-nine.vercel.app** with the fictional demo account:
+
+- **Email:** `demo@example.com`
+- **Password:** `DemoPass123!`
+
+The demo runs on free hosting, so the first request after a quiet period can take up to a minute. Sign-up is closed there, and the AI features (Quick add, Help chat, AI summary) only run on a local install with Ollama. See [Getting Started](#getting-started).
+
 ## Screenshots
 
 ![Dashboard](docs/screenshots/dashboard.jpg)

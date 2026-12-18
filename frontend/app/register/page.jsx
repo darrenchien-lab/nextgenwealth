@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Mail, MailCheck, Loader2, AlertCircle } from 'lucide-react'
 import { request, getToken } from '@/lib/apiClient'
+import { DEMO_MODE } from '@/lib/demoMode'
 import AuthShell from '@/components/auth/AuthShell'
 import TextField from '@/components/auth/TextField'
 import PasswordField from '@/components/auth/PasswordField'
@@ -26,6 +27,7 @@ export default function RegisterPage() {
   useEffect(() => {
     function init() {
       if (getToken()) router.replace('/dashboard')
+      else if (DEMO_MODE) router.replace('/login')
     }
     init()
   }, [router])
