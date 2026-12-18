@@ -11,6 +11,7 @@ import { PROFILE_EVENT } from '@/lib/useProfile'
 import DayOfMonthPicker from '@/components/DayOfMonthPicker'
 import { COMMON_CURRENCIES, currencyLabel, sortCurrencies, useSupportedCurrencies } from '@/lib/currencies'
 import { ChangePasswordModal, DeleteAccountModal } from '@/components/account/AccountModals'
+import { DEMO_MODE } from '@/lib/demoMode'
 
 const ordinal = (n) => {
   const rest = n % 100
@@ -357,16 +358,18 @@ export default function SettingsPage() {
             <Switch checked={hideDefault} onChange={chooseHideDefault} label="Hide amounts by default" />
           </div>
         </Row>
-        <Row
-          icon={KeyRound}
-          title="Password"
-          description="Change it any time. Other devices are signed out when you do."
-          status={passwordChanged ? <p className="mt-2 flex items-center justify-end gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"><Check size={13} /> Password updated</p> : null}
-        >
-          <div className="flex justify-end">
-            <button onClick={() => { setPasswordChanged(false); setShowPassword(true) }} className={BUTTON}>Change password</button>
-          </div>
-        </Row>
+        {!DEMO_MODE && (
+          <Row
+            icon={KeyRound}
+            title="Password"
+            description="Change it any time. Other devices are signed out when you do."
+            status={passwordChanged ? <p className="mt-2 flex items-center justify-end gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"><Check size={13} /> Password updated</p> : null}
+          >
+            <div className="flex justify-end">
+              <button onClick={() => { setPasswordChanged(false); setShowPassword(true) }} className={BUTTON}>Change password</button>
+            </div>
+          </Row>
+        )}
         <Row icon={LogOut} title="Sign out of all devices" description="Ends every session, including this one. Use it if you lost a device or logged in somewhere you shouldn't have.">
           <div className="flex justify-end">
             <button onClick={() => setConfirmingSignOut(true)} className={BUTTON}>Sign out everywhere</button>
