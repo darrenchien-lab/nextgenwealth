@@ -91,6 +91,7 @@ const defaultCurrency = async (userId, sources, accountId) => {
 const createGoal = async (userId, { name, targetAmount, targetDate, accountId, currency, sources }) => {
   const numericTarget = validateGoalFields({ name, targetAmount, currency })
   const validSources = await validateSources(userId, sources)
+  if (accountId) await accountsService.getAccountById(userId, accountId)
   const goalCurrency = currency || await defaultCurrency(userId, validSources, accountId)
 
   return withTransaction(async (client) => {

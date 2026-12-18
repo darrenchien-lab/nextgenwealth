@@ -108,6 +108,7 @@ test('isolation: records cannot be pointed at another person\'s accounts, catego
     ['post', '/bills/add', { name: 'Sneaky', amount: 1000, dueDate: inDays(3), accountId: mine.account.id }],
     ['post', '/goals/add', { name: 'Sneaky', targetAmount: 1000, sources: [{ type: 'account', id: mine.account.id }] }],
     ['post', '/goals/add', { name: 'Sneaky', targetAmount: 1000, sources: [{ type: 'holding', id: mine.holding.id }] }],
+    ['post', '/goals/add', { name: 'Sneaky', targetAmount: 1000, currency: 'IDR', accountId: mine.account.id }],
     ['post', '/investments/add', { assetName: 'Sneaky', assetType: 'stock', quantity: 1, currency: 'IDR', totalSpent: 1000, price: 1000, accountId: mine.account.id }],
     ['post', `/investments/${(await other.as.post('/investments/add').send({ assetName: 'Own', assetType: 'stock', quantity: 1, currency: 'IDR', totalSpent: 1000, price: 1000 })).body.holding.id}/buy`, { quantity: 1, price: 1000, totalSpent: 1000, accountId: mine.account.id }]
   ]
